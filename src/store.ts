@@ -310,7 +310,8 @@ interface StoreState {
   salvarPerfilTreinamento: (
     corretorId: string,
     interacaoId: string,
-    criterios: Record<string, boolean>
+    /** Os cinco critérios (booleanos) mais a observação (texto, opcional). */
+    perfil: Record<string, boolean | string>
   ) => Promise<void>;
 
   // Proposta
@@ -857,8 +858,8 @@ export const useStore = create<StoreState>()((set, get) => ({
     set((state) => ({ corretores: state.corretores.map((l) => (l.id === corretorId ? comCamposDaListagem(refreshed, l) : l)) }));
   },
 
-  salvarPerfilTreinamento: async (corretorId, interacaoId, criterios) => {
-    await corretoresApi.salvarPerfilTreinamento(corretorId, interacaoId, criterios);
+  salvarPerfilTreinamento: async (corretorId, interacaoId, perfil) => {
+    await corretoresApi.salvarPerfilTreinamento(corretorId, interacaoId, perfil);
     const refreshed = await corretoresApi.get(corretorId);
     set((state) => ({ corretores: state.corretores.map((l) => (l.id === corretorId ? comCamposDaListagem(refreshed, l) : l)) }));
   },

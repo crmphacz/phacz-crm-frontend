@@ -15,7 +15,7 @@ import {
   validateForStageMove, formatCurrencyBRL, maskCurrencyBRLInput, parseCurrencyBRL, maskCPF,
   camposPendentesDoErro, mensagemEtapaBloqueada, STATUS_UNIDADE_CONFIG,
   MODALIDADE_LABEL, PEDE_MODALIDADE, PEDE_EMPREENDIMENTO, PEDE_PERIODO, PERMITE_VARIOS_DIAS,
-  CRITERIOS_TREINAMENTO, PEDE_QUALIFICADO, treinamentoJaComecou, criteriosMarcados,
+  CRITERIOS_TREINAMENTO, LIMITE_OBSERVACAO_PERFIL, PEDE_QUALIFICADO, treinamentoJaComecou, criteriosMarcados,
   PODE_CANCELAR,
   diaDeDatetimeLocal, horaDeDatetimeLocal, juntarDiaEHora, somarHorasDatetimeLocal,
   formatPeriodoAtividade, nomeDoAnexo, anexoEhAudio, ACCEPT_ANEXO_ATIVIDADE,
@@ -202,6 +202,8 @@ export function CorretorDetailPanel() {
   const [actType, setActType] = useState<TipoInteracao>('nota');
   /** Critérios de perfil marcados no treinamento — ver CRITERIOS_TREINAMENTO. */
   const [actCriterios, setActCriterios] = useState<string[]>([]);
+  /** Observação livre do perfil, opcional — o contexto que as cinco caixas não cabem. */
+  const [actObservacaoPerfil, setActObservacaoPerfil] = useState('');
   /** Atendimento qualificado do SÕMMAR — gera cupom de sorteio (item 8.1). */
   const [actQualificado, setActQualificado] = useState(false);
   const [actResumo, setActResumo] = useState('');
@@ -231,6 +233,7 @@ export function CorretorDetailPanel() {
   // está com as caixas abertas, o que está marcado nelas e se está salvando.
   const [perfilInteracaoId, setPerfilInteracaoId] = useState<string | null>(null);
   const [perfilCriterios, setPerfilCriterios] = useState<string[]>([]);
+  const [perfilObservacao, setPerfilObservacao] = useState('');
   const [salvandoPerfil, setSalvandoPerfil] = useState(false);
   useEffect(() => {
     if (showActivityForm) {
@@ -469,11 +472,17 @@ export function CorretorDetailPanel() {
         // aqui, quem marcasse as caixas e DEPOIS empurrasse a data para a semana que vem
         // levaria junto o que marcou, agora sem ter mais como ver nem corrigir.
         ...(perfilNoFormulario
-          ? Object.fromEntries(CRITERIOS_TREINAMENTO.map((c) => [c.campo, actCriterios.includes(c.campo)]))
+          ? {
+              ...Object.fromEntries(CRITERIOS_TREINAMENTO.map((c) => [c.campo, actCriterios.includes(c.campo)])),
+              // Mesma condição das caixas: a observação é parte do perfil, e perfil que não
+              // foi perguntado não se grava.
+              trnObservacao: actObservacaoPerfil.trim() || undefined,
+            }
           : {}),
       });
       setActResumo(''); setActType('nota'); setActResponsavelId(currentUser?.id ?? ''); setActData(nowForDatetimeLocal()); setActPropostaId('');
       setActModalidade(''); setActEmpreendimento(''); setActDataFim(''); setActCriterios([]);
+      setActObservacaoPerfil('');
       setActQualificado(false);
       setActAnexos([]); setActErroUpload('');
       setShowActivityForm(false);
@@ -488,6 +497,7 @@ export function CorretorDetailPanel() {
   function abrirPerfilTreinamento(inter: Interacao) {
     setPerfilInteracaoId(inter.id);
     setPerfilCriterios(criteriosMarcados(inter as unknown as Record<string, unknown>));
+    setPerfilObservacao(inter.trnObservacao ?? '');
   }
 
   /**
@@ -501,11 +511,12 @@ export function CorretorDetailPanel() {
     if (salvandoPerfil) return;
     setSalvandoPerfil(true);
     try {
-      await salvarPerfilTreinamento(
-        corretor.id,
-        interacaoId,
-        Object.fromEntries(CRITERIOS_TREINAMENTO.map((c) => [c.campo, perfilCriterios.includes(c.campo)]))
-      );
+      await salvarPerfilTreinamento(corretor.id, interacaoId, {
+        ...Object.fromEntries(CRITERIOS_TREINAMENTO.map((c) => [c.campo, perfilCriterios.includes(c.campo)])),
+        // Sempre presente, inclusive em branco: apagar a observação escrita antes precisa
+        // valer tanto quanto escrevê-la, e o servidor trata '' como "apague".
+        trnObservacao: perfilObservacao.trim(),
+      });
       setPerfilInteracaoId(null);
     } catch (err) {
       alertError(err, 'Não foi possível salvar o perfil do parceiro.');
@@ -1680,9 +1691,27 @@ export function CorretorDetailPanel() {
                           </label>
                         ))}
                       </div>
+                      <div className="mt-3">
+                        <label className="text-xs font-semibold block mb-1" style={{ color: '#92400e' }}>
+                          Observação <span className="font-normal" style={{ color: '#a16207' }}>(opcional)</span>
+                        </label>
+                        <textarea
+                          value={actObservacaoPerfil}
+                          onChange={(e) => setActObservacaoPerfil(e.target.value)}
+                          maxLength={LIMITE_OBSERVACAO_PERFIL}
+                          rows={3}
+                          placeholder="O que as caixas não contam: ressalvas, combinados, próximos passos…"
+                          className="w-full rounded-lg px-2 py-1.5 text-xs text-gray-700 resize-y"
+                          style={{ border: '1px solid #fcd34d', backgroundColor: '#fffdf7' }}
+                        />
+                        <span className="block text-right text-[10px] mt-0.5" style={{ color: '#a16207' }}>
+                          {actObservacaoPerfil.length}/{LIMITE_OBSERVACAO_PERFIL}
+                        </span>
+                      </div>
                       <p className="text-[11px] mt-2" style={{ color: '#a16207' }}>
                         O treinamento é registrado de qualquer forma. Os cinco critérios juntos
-                        é que o tornam <strong>qualificado</strong> no indicador do bimestre.
+                        é que o tornam <strong>qualificado</strong> no indicador do bimestre — a
+                        observação não pesa no indicador.
                       </p>
                     </div>
                   )}
@@ -1948,6 +1977,24 @@ export function CorretorDetailPanel() {
                                     </label>
                                   ))}
                                 </div>
+                                <div className="mt-2.5">
+                                  <label className="block font-semibold mb-1" style={{ color: '#92400e' }}>
+                                    Observação{' '}
+                                    <span className="font-normal" style={{ color: '#a16207' }}>(opcional)</span>
+                                  </label>
+                                  <textarea
+                                    value={perfilObservacao}
+                                    onChange={(e) => setPerfilObservacao(e.target.value)}
+                                    maxLength={LIMITE_OBSERVACAO_PERFIL}
+                                    rows={3}
+                                    placeholder="O que as caixas não contam: ressalvas, combinados, próximos passos…"
+                                    className="w-full rounded-lg px-2 py-1.5 text-xs text-gray-700 resize-y"
+                                    style={{ border: '1px solid #fcd34d', backgroundColor: '#fffdf7' }}
+                                  />
+                                  <span className="block text-right text-[10px] mt-0.5" style={{ color: '#a16207' }}>
+                                    {perfilObservacao.length}/{LIMITE_OBSERVACAO_PERFIL}
+                                  </span>
+                                </div>
                                 <div className="flex items-center gap-2 mt-2.5">
                                   <button
                                     type="button"
@@ -1996,6 +2043,15 @@ export function CorretorDetailPanel() {
                                       );
                                     })}
                                   </ul>
+                                )}
+                                {inter.trnObservacao && (
+                                  <p
+                                    className="mt-2 whitespace-pre-wrap break-words"
+                                    style={{ color: '#78350f' }}
+                                  >
+                                    <span className="font-semibold">Observação: </span>
+                                    {inter.trnObservacao}
+                                  </p>
                                 )}
                                 {!atividadeBloqueada && (
                                   <button

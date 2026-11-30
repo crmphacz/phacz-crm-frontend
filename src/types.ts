@@ -114,6 +114,12 @@ export interface Interacao {
   trnVendeOTicket?: boolean;
   trnConheceARegiao?: boolean;
   trnTemFeatDaEmpresa?: boolean;
+  /**
+   * Observação livre sobre o perfil, opcional. Não pesa em indicador nenhum: o que qualifica o
+   * treinamento continuam sendo as cinco caixas. Aqui fica o que elas não cabem. Vazio quando
+   * ninguém escreveu.
+   */
+  trnObservacao?: string;
   /** Quem REALIZOU a atividade. Nem sempre é quem registrou: a Diretoria lança pelos outros. */
   responsavelId?: string;
   responsavel: string;

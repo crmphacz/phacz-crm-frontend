@@ -274,6 +274,8 @@ export const corretoresApi = {
         trnVendeOTicket: data.trnVendeOTicket,
         trnConheceARegiao: data.trnConheceARegiao,
         trnTemFeatDaEmpresa: data.trnTemFeatDaEmpresa,
+        // Observação do perfil — opcional, e só vem quando as caixas foram mostradas.
+        trnObservacao: data.trnObservacao,
       },
     }),
 
@@ -301,11 +303,18 @@ export const corretoresApi = {
    *
    * Manda sempre os cinco: desmarcar precisa valer tanto quanto marcar, e omitir um campo
    * seria indistinguível de desmarcá-lo.
+   *
+   * Vai junto a observação (`trnObservacao`), que é texto e opcional. A tela sempre a manda —
+   * em branco quando o campo está vazio, que é como se apaga uma observação escrita antes.
    */
-  salvarPerfilTreinamento: (id: string, interacaoId: string, criterios: Record<string, boolean>) =>
+  salvarPerfilTreinamento: (
+    id: string,
+    interacaoId: string,
+    perfil: Record<string, boolean | string>
+  ) =>
     apiFetch<void>(`/api/corretores/${id}/interacoes/${interacaoId}/perfil-treinamento`, {
       method: 'PATCH',
-      body: criterios,
+      body: perfil,
     }),
 
   /**

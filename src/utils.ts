@@ -541,6 +541,14 @@ export const CRITERIOS_TREINAMENTO = [
 ] as const;
 
 /**
+ * Teto da observação do perfil do parceiro — o mesmo número do servidor
+ * (LIMITE_OBSERVACAO_PERFIL em modules/corretores/routes.ts). Aqui ele serve ao contador e ao
+ * `maxLength` do campo: é melhor o texto parar de crescer na frente de quem escreve do que
+ * voltar recusado depois do parágrafo pronto.
+ */
+export const LIMITE_OBSERVACAO_PERFIL = 1000;
+
+/**
  * O perfil do parceiro só é perguntado depois que o treinamento começou.
  *
  * Quem marca o treinamento na quarta para a sexta não tem como saber se o parceiro tem cliente

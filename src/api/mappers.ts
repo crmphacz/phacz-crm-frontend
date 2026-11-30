@@ -178,6 +178,7 @@ export interface ApiInteracao {
   trnVendeOTicket?: boolean | null;
   trnConheceARegiao?: boolean | null;
   trnTemFeatDaEmpresa?: boolean | null;
+  trnObservacao?: string | null;
 }
 
 export interface ApiProposta {
@@ -339,6 +340,9 @@ function mapInteracaoFromApi(i: ApiInteracao): Interacao {
     trnVendeOTicket: i.trnVendeOTicket ?? false,
     trnConheceARegiao: i.trnConheceARegiao ?? false,
     trnTemFeatDaEmpresa: i.trnTemFeatDaEmpresa ?? false,
+    // Histórico anterior a este campo vem sem ele — '' e não undefined, para a tela não ter
+    // que checar os dois.
+    trnObservacao: i.trnObservacao ?? '',
   };
 }
 
