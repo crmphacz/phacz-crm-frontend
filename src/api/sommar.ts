@@ -226,19 +226,37 @@ export const sommarApi = {
     ),
 };
 
-/** `AAAA-MM` do mês corrente, no fuso de São Paulo — o mesmo corte que o backend usa. */
+/**
+ * O PRIMEIRO período do programa junta novembro e dezembro de 2026: de 11/11, quando o SÕMMAR
+ * começou, até 31/12. De janeiro de 2027 em diante cada mês fecha sozinho.
+ *
+ * A regra está repetida aqui porque a tela precisa saber que período abrir ANTES de falar com o
+ * servidor. É a mesma de `PERIODO_INICIAL` em lib/sommar.ts no backend — mexer num lado sem o
+ * outro faz a tela pedir um período e o servidor responder por outro, sem erro nenhum na tela.
+ */
+export const PERIODO_INICIAL = '2026-11';
+const MESES_DO_PERIODO_INICIAL = ['2026-11', '2026-12'];
+
+/** O nome pelo qual um período atende — dezembro de 2026 atende pelo período inicial. */
+export function periodoCanonico(periodo: string): string {
+  return MESES_DO_PERIODO_INICIAL.includes(periodo) ? PERIODO_INICIAL : periodo;
+}
+
+/** O período de apuração em curso, no fuso de São Paulo — o mesmo corte que o backend usa. */
 export function periodoAtual(): string {
-  return new Intl.DateTimeFormat('en-CA', {
+  const mes = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
     year: 'numeric',
     month: '2-digit',
   })
     .format(new Date())
     .slice(0, 7);
+  return periodoCanonico(mes);
 }
 
-/** "2027-01" → "janeiro de 2027". */
+/** "2027-01" → "janeiro de 2027"; o período inicial se apresenta pelas datas que cobre. */
 export function rotuloDoPeriodo(periodo: string): string {
+  if (periodoCanonico(periodo) === PERIODO_INICIAL) return '11/11 a 31/12 de 2026';
   const [ano, mes] = periodo.split('-').map(Number);
   if (!ano || !mes) return periodo;
   const nome = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(

@@ -10,7 +10,7 @@ import { ViewLoader } from './ViewLoader';
 import { formatCurrency } from '../utils';
 import { ApiError } from '../api/client';
 import {
-  sommarApi, periodoAtual, rotuloDoPeriodo,
+  sommarApi, periodoAtual, periodoCanonico, rotuloDoPeriodo,
   NIVEL_VISUAL,
   type SommarRanking, type SommarExtrato, type SommarCupom, type SommarPeriodo,
   type SommarQuaseComCupom,
@@ -170,18 +170,21 @@ export function SommarView() {
   const consolidado = ranking?.consolidadoEm ?? null;
 
   const periodosDisponiveis = useMemo(() => {
-    const lista = periodos.map((p) => p.periodo);
+    // Pelo nome canônico e sem repetidos: novembro e dezembro de 2026 são UM período, e um
+    // registro antigo de `2026-12` no banco viraria uma segunda opção idêntica no seletor.
+    const lista = [...new Set(periodos.map((p) => periodoCanonico(p.periodo)))];
     if (!lista.includes(periodo)) lista.unshift(periodo);
     return lista;
   }, [periodos, periodo]);
 
-  const sorteioDoPeriodo = periodos.find((p) => p.periodo === periodo)?.sorteioEm ?? null;
+  const sorteioDoPeriodo =
+    periodos.find((p) => periodoCanonico(p.periodo) === periodo)?.sorteioEm ?? null;
 
   async function consolidar() {
     if (
       !window.confirm(
         `Fechar ${rotuloDoPeriodo(periodo)}?\n\n` +
-          'O ranking deste mês fica congelado e passa a ser o que a landing page publica. ' +
+          'O ranking deste período fica congelado e passa a ser o que a landing page publica. ' +
           'Estornos lançados depois não mudam mais este resultado.'
       )
     ) {
@@ -276,8 +279,8 @@ export function SommarView() {
               </p>
               <p className={`text-xs mt-0.5 ${consolidado ? 'text-emerald-800' : 'text-amber-800'}`}>
                 {consolidado
-                  ? 'Este é o ranking divulgado. Lançamentos novos entram no mês seguinte.'
-                  : 'Os números ainda mudam até o fechamento, e a landing page não publica este mês.'}
+                  ? 'Este é o ranking divulgado. Lançamentos novos entram no período seguinte.'
+                  : 'Os números ainda mudam até o fechamento, e a landing page não publica este período.'}
               </p>
             </div>
           </div>

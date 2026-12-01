@@ -572,13 +572,31 @@ export function criteriosMarcados(inter: Record<string, unknown>): string[] {
   return CRITERIOS_TREINAMENTO.filter((c) => inter[c.campo] === true).map((c) => c.campo);
 }
 
-/** Tipos de atividade em que perguntar "como aconteceu" faz diferença no placar. */
+/**
+ * Tipos de atividade em que perguntar "como aconteceu" muda alguma conta — e só esses
+ * perguntam.
+ *
+ * A pergunta saiu dos outros quatro (reunião, visita à obra e os dois atendimentos) a pedido
+ * da Diretoria: aparecia em sete tipos, vinha "Não informar" por padrão e atrapalhava quem
+ * registra, sem alimentar nada em nenhum deles.
+ *
+ * Os três que ficaram são os que de fato alimentam conta:
+ *  - visita e visita_imobiliaria — as "Visitas Qualificadas" do GR (indicador do bimestre,
+ *    peso 10) e a linha "Visitas à imobiliária / café / almoço" do placar contam só as
+ *    PRESENCIAIS;
+ *  - treinamento — o placar do SDR separa online de presencial em duas linhas que dividem a
+ *    mesma meta.
+ *
+ * Videochamada e atendimento online nunca entraram: o tipo já diz como aconteceu, e perguntar
+ * de novo abriria espaço para as duas respostas se contradizerem no mesmo registro.
+ *
+ * ATENÇÃO ao mexer: tirar daqui um tipo que alimenta conta não é inócuo. A atividade passa a
+ * ser gravada sem modalidade e some daquela linha em silêncio — o número cai aos poucos, sem
+ * erro nenhum na tela. Ver lib/placarMetricas.ts e services/indicadoresDesempenho.ts no
+ * backend antes de alterar esta lista.
+ */
 export const PEDE_MODALIDADE = new Set<TipoInteracao>([
-  'visita', 'visita_obra', 'visita_imobiliaria', 'reuniao', 'treinamento',
-  'atendimento_cliente', 'atendimento_corretor',
-  // Videochamada e atendimento online NAO entram: o tipo ja diz como aconteceu, e perguntar
-  // a modalidade depois seria pedir a mesma informacao duas vezes — com a chance de as duas
-  // respostas se contradizerem no mesmo registro.
+  'visita', 'visita_imobiliaria', 'treinamento',
 ]);
 
 /**
