@@ -42,7 +42,8 @@ export type ViewMode =
   | 'empreendimentos'
   | 'tabelas-empreendimentos'
   | 'historico-acoes'
-  | 'sommar';
+  | 'sommar'
+  | 'inteligencia';
 
 /**
  * Telas que carregam dados de forma assíncrona ao abrir — só nelas o toast de
@@ -52,6 +53,7 @@ export type ViewMode =
 const NAV_ASYNC_VIEWS = new Set<ViewMode>([
   'pipeline',
   'dashboard',
+  'inteligencia',
   'email-marketing',
   'whatsapp-massa',
   'phacz-ia',

@@ -31,6 +31,9 @@ import { ViewLoader } from './components/ViewLoader';
 import { useCorretoresLiveSync } from './queries/corretoresSync';
 
 // Carrega sob demanda: puxa a biblioteca de planilha (fortune-sheet), pesada.
+const InteligenciaView = lazy(() =>
+  import('./components/InteligenciaView').then((m) => ({ default: m.InteligenciaView }))
+);
 const TabelasEmpreendimentosView = lazy(() =>
   import('./components/TabelasEmpreendimentosView').then((m) => ({ default: m.TabelasEmpreendimentosView }))
 );
@@ -165,6 +168,11 @@ export default function App() {
           )}
           {view === 'empreendimentos' && <EmpreendimentosListView />}
           {view === 'historico-acoes' && <HistoricoAcoesView />}
+          {view === 'inteligencia' && (
+            <Suspense fallback={<ViewLoader />}>
+              <InteligenciaView />
+            </Suspense>
+          )}
         </main>
       </div>
 

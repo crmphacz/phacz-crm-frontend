@@ -303,8 +303,29 @@ export function podeOperarSommar(user: UserProfile | null): boolean {
  * restringidos aqui; os demais (dashboard, empreendimentos, indicadores, config, IA) ficam
  * fora do escopo desse RBAC e continuam abertos como já eram.
  */
+/**
+ * Telas de LISTA FECHADA: entra quem está na lista, e só.
+ *
+ * Existe porque `canAccessView` libera tudo no topo para quem tem leitura irrestrita
+ * (Administrativo e Recepção) e termina em `default: true`. Uma tela nova nasceria, portanto,
+ * visível para quase todo mundo — o contrário do que se quer de um módulo de estratégia. Por
+ * isso a conferência vem ANTES das duas liberações.
+ */
+const VIEWS_DE_LISTA_FECHADA: Partial<Record<ViewMode, UserCargo[]>> = {
+  // Inteligência da base: o perfil da base inteira e o mapa de prospecção de parceiros. É
+  // material de decisão estratégica — Administrativo e Recepção ficam de fora apesar da
+  // leitura irrestrita, porque a leitura deles existe para conferir cadastro e atender, não
+  // para planejar campanha. O backend repete o corte em `requireRole('DIRETORA', 'GE')`, que
+  // é quem de fato decide; aqui só se esconde o menu.
+  inteligencia: ['Diretora', 'GerenteEstrategias'],
+};
+
 export function canAccessView(user: UserProfile | null, view: ViewMode): boolean {
   if (!user) return false;
+
+  const listaFechada = VIEWS_DE_LISTA_FECHADA[view];
+  if (listaFechada) return listaFechada.includes(user.cargo);
+
   if (user.cargo === 'Diretora' || READ_ONLY_GLOBAL_CARGOS.includes(user.cargo)) return true;
 
   switch (view) {

@@ -20,6 +20,7 @@ import {
   FileText,
   MessageCircle,
   Trophy,
+  Radar,
 } from 'lucide-react';
 import { useStore, type ViewMode } from '../store';
 import { getInitials, getFirstName } from '../utils';
@@ -46,6 +47,9 @@ const NAV_MARKETING: { id: ViewMode; icon: React.ElementType; label: string }[] 
 
 const NAV_SECONDARY: { id: ViewMode; icon: React.ElementType; label: string }[] = [
   { id: 'indicadores', icon: BarChart2, label: 'Indicadores' },
+  // Some sozinha para quem não é Diretoria nem Gerente de Estratégias — quem filtra é
+  // canAccessView, logo abaixo (ver VIEWS_DE_LISTA_FECHADA em permissions.ts).
+  { id: 'inteligencia', icon: Radar, label: 'Inteligência de base' },
   { id: 'sommar', icon: Trophy, label: 'SÕMMAR Elite' },
   { id: 'tabelas-empreendimentos', icon: Table2, label: 'Tabelas de Custos' },
   { id: 'historico-acoes', icon: History, label: 'Histórico de Ações' },
