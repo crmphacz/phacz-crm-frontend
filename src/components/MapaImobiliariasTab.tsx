@@ -52,6 +52,22 @@ const PINO_NOVO = pino('#d55006', '#7c2d12');
 const PINO_CADASTRADA = pino('#0d9488', '#134e4a');
 const PINO_CENTRO = pino('#1f2937', '#000000');
 
+/**
+ * Maior dimensão da região, em quilômetros, pelo enquadramento que o Nominatim devolve.
+ *
+ * Serve para um aviso, não para uma conta: um grau de latitude são ~111 km em qualquer lugar, e
+ * a longitude encolhe conforme se afasta do equador — o cosseno dá conta disso. Precisão de
+ * agrimensor não faz falta aqui; basta saber se a região é um bairro ou um estado.
+ */
+function tamanhoDaRegiaoKm(limites: [number, number, number, number] | null): number | null {
+  if (!limites) return null;
+  const [sul, norte, oeste, leste] = limites;
+  const meio = ((norte + sul) / 2) * (Math.PI / 180);
+  const alturaKm = Math.abs(norte - sul) * 111;
+  const larguraKm = Math.abs(leste - oeste) * 111 * Math.cos(meio);
+  return Math.max(alturaKm, larguraKm);
+}
+
 function escapar(valor: string): string {
   // O conteúdo vem do OpenStreetMap, que qualquer pessoa do mundo edita. Ele entra no popup
   // como HTML, então escapar aqui não é formalidade: é o que impede um nome de imobiliária
@@ -205,11 +221,26 @@ export function MapaImobiliariasTab() {
       setAchadas(resultado.imobiliarias);
       setNossas(daCasa);
 
+      const avisos: string[] = [];
+
+      // O caso que mais confunde: pesquisar um estado ou um país. O serviço devolve um ponto
+      // no meio da área, e a busca de 3 km cobre um pedaço de fazenda no centro geográfico —
+      // o mapa fica certo e o resultado, vazio. Sem dizer isso, a tela parece quebrada.
+      const tamanho = tamanhoDaRegiaoKm(regiao.limites);
+      const diametroKm = (raioDesejado * 2) / 1000;
+      if (tamanho !== null && tamanho > diametroKm * 3) {
+        avisos.push(
+          `${regiao.nome.split(',')[0]} tem cerca de ${Math.round(tamanho)} km de ponta a ponta, e a busca cobre ${diametroKm} km ao redor do ponto central. Para prospectar, pesquise uma cidade ou um bairro — o raio não dá conta de uma área desse tamanho.`
+        );
+      }
+
       if (resultado.imobiliarias.length === 0) {
-        setAviso(
+        avisos.push(
           'Nenhuma imobiliária mapeada neste raio. O OpenStreetMap é colaborativo e a cobertura varia muito de cidade para cidade — aumente o raio antes de concluir que não há nada aqui.'
         );
       }
+
+      setAviso(avisos.join(' '));
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : 'Não foi possível buscar as imobiliárias.');
       setAchadas([]);
@@ -258,11 +289,15 @@ export function MapaImobiliariasTab() {
           <form onSubmit={buscarRegiao} className="flex gap-2">
             <div className="relative flex-1">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              {/* Utilitários soltos, e não a classe `form-input`: ela define `padding` na forma
+                  curta, em CSS puro depois das camadas do Tailwind, e por isso vence o `pl-9` —
+                  o texto digitado passava por baixo da lupa. É o mesmo arranjo das outras buscas
+                  do sistema (ClientesView, CompanyProfileView). */}
               <input
                 value={termo}
                 onChange={(e) => setTermo(e.target.value)}
                 placeholder="Cidade, bairro, estado ou país…"
-                className="form-input text-sm pl-9"
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-gray-200 bg-white text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
               />
             </div>
             <button
