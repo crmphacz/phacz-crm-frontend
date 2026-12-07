@@ -22,9 +22,18 @@ export interface LinhaDeCidade {
   compraram: number;
 }
 
+/**
+ * O recorte da base. `clientes` e `leads` são complementares — quem comprou e quem não comprou —
+ * de modo que as duas partes sempre somam a base inteira. Ver modules/inteligencia no backend.
+ */
+export type Segmento = 'todos' | 'clientes' | 'leads';
+
 export interface AnaliseDaBase {
   geradoEm: string;
+  segmento: Segmento;
   totais: {
+    /** A base inteira, antes do recorte — é o denominador de "X% da base". */
+    totalDaBase: number;
     clientes: number;
     compraram: number;
     emNegociacao: number;
@@ -86,7 +95,10 @@ export interface NossaImobiliaria {
 }
 
 export const inteligenciaApi = {
-  base: () => apiFetch<AnaliseDaBase>('/api/inteligencia/base'),
+  base: (segmento: Segmento = 'todos') =>
+    apiFetch<AnaliseDaBase>('/api/inteligencia/base', {
+      query: segmento === 'todos' ? undefined : { segmento },
+    }),
 
   regioes: (q: string) =>
     apiFetch<RegiaoEncontrada[]>('/api/inteligencia/mapa/regioes', { query: { q } }),
