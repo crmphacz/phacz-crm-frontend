@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search, History, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
+import { Search, History, ChevronLeft, ChevronRight, Lock, FileDown, Loader2 } from 'lucide-react';
 import { logAcaoApi } from '../api/endpoints';
 import { useViewReady } from '../navLoading';
 import { ViewLoader } from './ViewLoader';
@@ -92,6 +92,30 @@ export function HistoricoAcoesView() {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  // ── Exportação em PDF ──
+  const [exportando, setExportando] = useState(false);
+
+  async function exportarPdf() {
+    if (exportando) return;
+    setExportando(true);
+    setError('');
+    try {
+      // Os MESMOS filtros da listagem, e de propósito sem página: o PDF traz tudo o que o
+      // recorte encontrou, não as 30 linhas à vista. O servidor corta em 2.000 registros e
+      // avisa no próprio documento quando isso acontece.
+      await logAcaoApi.pdf({
+        q: search || undefined,
+        entidade: entidadeFiltro || undefined,
+        de: de ? new Date(de).toISOString() : undefined,
+        ate: ate ? new Date(`${ate}T23:59:59`).toISOString() : undefined,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível gerar o PDF.');
+    } finally {
+      setExportando(false);
+    }
+  }
+
   // Só revela a tabela/filtros quando a primeira página do histórico chegou.
   if (!primeiraCargaFeita) return <ViewLoader />;
 
@@ -110,6 +134,21 @@ export function HistoricoAcoesView() {
               Registro somente leitura — nenhuma ação pode ser apagada, nem por quem a criou.
             </p>
           </div>
+
+          <button
+            onClick={() => void exportarPdf()}
+            disabled={exportando || total === 0}
+            title={
+              total === 0
+                ? 'Nada para exportar neste recorte'
+                : 'Baixa em PDF todos os registros deste recorte, não apenas a página visível'
+            }
+            className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white flex-shrink-0 disabled:opacity-50"
+            style={{ backgroundColor: '#d55006' }}
+          >
+            {exportando ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />}
+            {exportando ? 'Gerando PDF…' : 'Exportar PDF'}
+          </button>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-4">

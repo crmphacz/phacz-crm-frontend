@@ -929,6 +929,19 @@ export const logAcaoApi = {
     }>('/api/logs-acao', { query: { ...params } });
     return { ...res, logs: res.logs.map(mapLogAcaoFromApi) };
   },
+
+  /**
+   * Baixa o recorte ATUAL da tela em PDF — os mesmos filtros, sem paginação.
+   *
+   * Manda `page`/`pageSize` de fora de propósito: o PDF cobre tudo o que o filtro encontrou,
+   * não a página que está à vista. Exportar só as 30 linhas visíveis seria a armadilha óbvia.
+   */
+  pdf: (params?: Omit<LogAcaoListParams, 'page' | 'pageSize'>) =>
+    downloadFile(
+      '/api/logs-acao/pdf',
+      `historico-de-acoes-${new Date().toISOString().slice(0, 10)}.pdf`,
+      { ...params }
+    ),
 };
 
 export const placarApi = {
