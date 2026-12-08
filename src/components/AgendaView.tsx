@@ -14,6 +14,7 @@ import { AniversarioModal } from './AniversarioModal';
 import { TIPO_INTERACAO_CONFIG, formatPeriodoAtividade, PODE_CANCELAR } from '../utils';
 import { canWriteCorretoresModule } from '../permissions';
 import { CancelarTreinamentoModal } from './CancelarTreinamentoModal';
+import { DiaAgendaModal } from './DiaAgendaModal';
 import { EventoAgendaFormModal } from './EventoAgendaFormModal';
 import { EventoCorretoresModal } from './EventoCorretoresModal';
 import { getViewCache, setViewCache } from '../lib/viewCache';
@@ -44,8 +45,37 @@ interface AgendaCache {
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-/** Quantas atividades mostrar por dia antes de recolher em "+N" — evita células gigantes em dias cheios. */
-const MAX_ATIVIDADES_POR_DIA = 3;
+/**
+ * Quantas linhas uma célula do calendário mostra antes de recolher o resto em "+N mais".
+ *
+ * O teto vale para o dia INTEIRO — aniversários, eventos e compromissos juntos —, e não só
+ * para os compromissos como antes. Com o teto só nos compromissos, um dia com cinco
+ * aniversários e três compromissos desenhava oito linhas e esticava a semana toda, porque a
+ * altura de uma linha do grid é a do dia mais cheio dela.
+ *
+ * A ordem de prioridade é a mesma de sempre: aniversário primeiro (é o que exige ação naquele
+ * dia e some se ninguém olhar), evento depois, compromisso por último — que é o que mais tem e
+ * o que mais sobra para o "+N mais".
+ */
+const MAX_ITENS_POR_DIA = 5;
+
+/** Separa o que cabe na célula do que vai para o modal do dia. */
+function recorteDaCelula(
+  aniversarios: AniversarioAgenda[],
+  eventos: EventoAgenda[],
+  atividades: AtividadeAgenda[]
+) {
+  let resta = MAX_ITENS_POR_DIA;
+  const niverVisiveis = aniversarios.slice(0, resta);
+  resta -= niverVisiveis.length;
+  const eventosVisiveis = eventos.slice(0, resta);
+  resta -= eventosVisiveis.length;
+  const ativVisiveis = atividades.slice(0, resta);
+
+  const total = aniversarios.length + eventos.length + atividades.length;
+  const ocultos = total - niverVisiveis.length - eventosVisiveis.length - ativVisiveis.length;
+  return { niverVisiveis, eventosVisiveis, ativVisiveis, ocultos, total };
+}
 
 function primeiroNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] || nome;
@@ -119,6 +149,8 @@ export function AgendaView() {
   /** Compromisso com o modal de motivo aberto, e o que está voltando atrás. */
   const [cancelando, setCancelando] = useState<AtividadeAgenda | null>(null);
   const [revertendoId, setRevertendoId] = useState<string | null>(null);
+  /** Dia aberto em tela cheia pelo "+N mais" (ou pelo número do dia). */
+  const [diaAberto, setDiaAberto] = useState<Date | null>(null);
 
   const usuariosDoFiltro = useMemo(
     () => users.filter((u) => u.ativo).sort((a, b) => a.nome.localeCompare(b.nome)),
@@ -402,22 +434,37 @@ export function AgendaView() {
               const doDia = inMonth ? porDia.get(day.getDate()) ?? [] : [];
               const ativDia = inMonth ? porDiaAtividades.get(day.getDate()) ?? [] : [];
               const eventosDia = inMonth ? porDiaEventos.get(day.getDate()) ?? [] : [];
-              const ativVisiveis = ativDia.slice(0, MAX_ATIVIDADES_POR_DIA);
-              const ativOcultas = ativDia.length - ativVisiveis.length;
+              const { niverVisiveis, eventosVisiveis, ativVisiveis, ocultos, total } =
+                recorteDaCelula(doDia, eventosDia, ativDia);
               return (
                 <div
                   key={key}
                   className="min-h-[92px] p-1.5 border-b border-r flex flex-col gap-1"
                   style={{ borderColor: '#f3f4f6', opacity: inMonth ? 1 : 0.4 }}
                 >
-                  <span
-                    className="text-xs font-semibold w-5 h-5 flex items-center justify-center rounded-full flex-shrink-0"
-                    style={isToday(day) ? { backgroundColor: '#d55006', color: '#fff' } : { color: '#6b7280' }}
-                  >
-                    {format(day, 'd')}
-                  </span>
+                  {/* O número do dia abre o dia inteiro quando há algo nele. Sem isso, um dia
+                      com cinco registros e nenhum escondido não teria como ser aberto — o
+                      "+N mais" não aparece —, e ver o dia completo é exatamente onde o
+                      horário e o resumo de cada compromisso ficam visíveis. */}
+                  {total > 0 ? (
+                    <button
+                      onClick={() => setDiaAberto(day)}
+                      title={`Ver os ${total} registros deste dia`}
+                      className="text-xs font-semibold w-5 h-5 flex items-center justify-center rounded-full flex-shrink-0 hover:ring-2 hover:ring-orange-200 transition-shadow"
+                      style={isToday(day) ? { backgroundColor: '#d55006', color: '#fff' } : { color: '#6b7280' }}
+                    >
+                      {format(day, 'd')}
+                    </button>
+                  ) : (
+                    <span
+                      className="text-xs font-semibold w-5 h-5 flex items-center justify-center rounded-full flex-shrink-0"
+                      style={isToday(day) ? { backgroundColor: '#d55006', color: '#fff' } : { color: '#6b7280' }}
+                    >
+                      {format(day, 'd')}
+                    </span>
+                  )}
                   <div className="flex flex-col gap-1 min-w-0">
-                    {doDia.map((a) => (
+                    {niverVisiveis.map((a) => (
                       <button
                         key={a.id}
                         onClick={() => setSelected(a)}
@@ -437,7 +484,7 @@ export function AgendaView() {
                     {/* Eventos primeiro: sao o compromisso que organiza o dia, e clicar neles
                         abre quem foi captado ali. Cor propria, para nao se confundir com as
                         atividades de card (azul) nem com os aniversarios (laranja). */}
-                    {eventosDia.map((ev) => (
+                    {eventosVisiveis.map((ev) => (
                       <button
                         key={ev.id}
                         onClick={() => setEventoAberto(ev.id)}
@@ -505,8 +552,14 @@ export function AgendaView() {
                         </div>
                       );
                     })}
-                    {ativOcultas > 0 && (
-                      <span className="text-[11px] font-semibold text-gray-400 px-1.5">+{ativOcultas} mais</span>
+                    {ocultos > 0 && (
+                      <button
+                        onClick={() => setDiaAberto(day)}
+                        title={`Ver os ${total} registros deste dia`}
+                        className="text-[11px] font-semibold text-left px-1.5 py-0.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                      >
+                        +{ocultos} mais
+                      </button>
                     )}
                   </div>
                 </div>
@@ -543,6 +596,29 @@ export function AgendaView() {
           onEditar={(ev) => { setEventoAberto(null); setEditandoEvento(ev); }}
           onAbrirCorretor={(corretorId) => { setEventoAberto(null); setSelectedCorretor(corretorId); }}
           onClose={() => setEventoAberto(null)}
+        />
+      )}
+
+      {/* O dia inteiro, aberto pelo "+N mais". Fica ANTES do modal de cancelamento no DOM de
+          propósito: cancelar um treinamento daqui abre o modal de motivo por cima deste, e ao
+          fechá-lo a pessoa volta para a lista do dia, já com o compromisso riscado. */}
+      {diaAberto && (
+        <DiaAgendaModal
+          dia={diaAberto}
+          aniversarios={porDia.get(diaAberto.getDate()) ?? []}
+          eventos={porDiaEventos.get(diaAberto.getDate()) ?? []}
+          atividades={porDiaAtividades.get(diaAberto.getDate()) ?? []}
+          mostrandoVariasAgendas={mostrandoVariasAgendas}
+          podeCancelarCompromisso={podeCancelarCompromisso}
+          revertendoId={revertendoId}
+          // Abrir um card ou um evento fecha o dia: são destinos, e deixar a lista aberta
+          // atrás empilharia dois modais que falam de coisas diferentes.
+          onAbrirAniversario={(a) => { setDiaAberto(null); setSelected(a); }}
+          onAbrirEvento={(id) => { setDiaAberto(null); setEventoAberto(id); }}
+          onAbrirCorretor={(id) => { setDiaAberto(null); setSelectedCorretor(id); }}
+          onCancelar={setCancelando}
+          onReverter={(a) => void handleReverterCancelamento(a)}
+          onClose={() => setDiaAberto(null)}
         />
       )}
 
