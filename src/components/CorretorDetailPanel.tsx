@@ -43,6 +43,15 @@ function alertError(err: unknown, fallback: string) {
 
 type TabId = 'geral' | 'clientes' | 'atividades' | 'propostas' | 'cadencia';
 
+/**
+ * Teto da observação de recusa de proposta.
+ *
+ * Espelha `MAX_MOTIVO_RECUSA` no backend (modules/corretores/routes.ts), que é quem de fato
+ * recusa o texto maior. Aqui ele serve para o contador e para o `maxLength` do campo: a pessoa
+ * vê o limite enquanto escreve, em vez de perder o texto num erro depois de enviar.
+ */
+const MAX_MOTIVO_RECUSA = 200;
+
 export function CorretorDetailPanel() {
   const corretorOrNull = useSelectedCorretor();
   const corretor = corretorOrNull!;
@@ -195,6 +204,9 @@ export function CorretorDetailPanel() {
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
   const [showWonConfirm, setShowWonConfirm] = useState(false);
   const [archiveReason, setArchiveReason] = useState('');
+  /** Proposta cuja recusa está sendo justificada; `null` = nenhum diálogo aberto. */
+  const [recusandoPropostaId, setRecusandoPropostaId] = useState<string | null>(null);
+  const [motivoRecusa, setMotivoRecusa] = useState('');
 
   // Atividade form — "Quem realizou" é um select dos usuários do sistema e sempre abre já
   // apontando pra quem está logado criando o registro.
@@ -671,6 +683,28 @@ export function CorretorDetailPanel() {
       await updateProposta(corretor.id, propostaId, { status });
     } catch (err) {
       alertError(err, 'Não foi possível atualizar a proposta.');
+    } finally {
+      setPropostaBusyId(null);
+    }
+  }
+
+  /**
+   * Recusa com a observação preenchida.
+   *
+   * O motivo é obrigatório porque é todo o ponto deste diálogo: quem registrou a proposta
+   * ficava sabendo do "não" e não do porquê, e voltava para perguntar. O backend também exige
+   * — a tela só evita a ida até lá para ouvir não.
+   */
+  async function handleRecusarProposta() {
+    const motivo = motivoRecusa.trim();
+    if (!recusandoPropostaId || !motivo || propostaBusyId) return;
+    setPropostaBusyId(recusandoPropostaId);
+    try {
+      await updateProposta(corretor.id, recusandoPropostaId, { status: 'recusada', motivoRecusa: motivo });
+      setRecusandoPropostaId(null);
+      setMotivoRecusa('');
+    } catch (err) {
+      alertError(err, 'Não foi possível recusar a proposta.');
     } finally {
       setPropostaBusyId(null);
     }
@@ -2379,6 +2413,20 @@ export function CorretorDetailPanel() {
                         </p>
                         {p.condicoes && <p className="text-xs text-gray-500 mt-1">{p.condicoes}</p>}
                         <p className="text-xs text-gray-400 mt-1">{formatRelativeTime(p.data)}</p>
+                        {/* O porquê da recusa fica junto da proposta, e não só no log: quem
+                            registrou abre este card para saber o que fazer a seguir, e é aqui
+                            que ele procura. `whitespace-pre-line` preserva as quebras que a
+                            Diretoria digitou ao listar mais de um motivo. */}
+                        {p.status === 'recusada' && p.motivoRecusa && (
+                          <div className="mt-2 rounded-lg px-3 py-2" style={{ backgroundColor: '#fef2f2' }}>
+                            <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: '#b91c1c' }}>
+                              Motivo da recusa
+                            </p>
+                            <p className="text-xs mt-0.5 whitespace-pre-line" style={{ color: '#7f1d1d' }}>
+                              {p.motivoRecusa}
+                            </p>
+                          </div>
+                        )}
                         {/* Um anexo por linha: o nome do arquivo é longo e, lado a lado, viravam
                             um emaranhado em que não dava para saber onde um termina. */}
                         <div className="mt-1.5 space-y-1">
@@ -2442,8 +2490,10 @@ export function CorretorDetailPanel() {
                             <button onClick={() => handleUpdateProposta(p.id, 'aceita')} disabled={propostaBusyId !== null} className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs rounded-lg font-bold text-white disabled:opacity-60" style={{ backgroundColor: '#059669' }}>
                               {propostaBusyId === p.id && <Spinner size={11} />}Aceitar
                             </button>
-                            <button onClick={() => handleUpdateProposta(p.id, 'recusada')} disabled={propostaBusyId !== null} className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs rounded-lg font-bold text-white disabled:opacity-60" style={{ backgroundColor: '#dc2626' }}>
-                              {propostaBusyId === p.id && <Spinner size={11} />}Recusar
+                            {/* Abre o diálogo em vez de recusar direto: a recusa agora carrega
+                                a justificativa, e ela é obrigatória. */}
+                            <button onClick={() => { setMotivoRecusa(''); setRecusandoPropostaId(p.id); }} disabled={propostaBusyId !== null} className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs rounded-lg font-bold text-white disabled:opacity-60" style={{ backgroundColor: '#dc2626' }}>
+                              Recusar
                             </button>
                           </div>
                         )}
@@ -2623,6 +2673,40 @@ export function CorretorDetailPanel() {
             value={archiveReason}
             onChange={(e) => setArchiveReason(e.target.value)}
           />
+        </ConfirmModal>
+      )}
+
+      {recusandoPropostaId && (
+        <ConfirmModal
+          title="Recusar proposta?"
+          description="Descreva o motivo. Quem registrou a proposta vai ler esta observação no card."
+          confirmLabel="Recusar proposta"
+          confirmColor="#dc2626"
+          onConfirm={handleRecusarProposta}
+          onCancel={() => { setRecusandoPropostaId(null); setMotivoRecusa(''); }}
+          loading={propostaBusyId === recusandoPropostaId}
+          confirmDisabled={!motivoRecusa.trim()}
+        >
+          <textarea
+            className="form-input resize-none mt-3"
+            style={{ minHeight: 80 }}
+            maxLength={MAX_MOTIVO_RECUSA}
+            autoFocus
+            placeholder="Ex.: valor abaixo da tabela e sem contrapartida de prazo."
+            value={motivoRecusa}
+            onChange={(e) => setMotivoRecusa(e.target.value)}
+          />
+          <div className="flex items-center justify-between mt-1">
+            <span className="text-[11px] text-gray-400">
+              {motivoRecusa.trim() ? '' : 'Obrigatório'}
+            </span>
+            <span
+              className="text-[11px]"
+              style={{ color: motivoRecusa.length === MAX_MOTIVO_RECUSA ? '#b91c1c' : '#9ca3af' }}
+            >
+              {motivoRecusa.length}/{MAX_MOTIVO_RECUSA}
+            </span>
+          </div>
         </ConfirmModal>
       )}
 
