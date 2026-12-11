@@ -5,7 +5,7 @@ import {
   AlertTriangle, Building2, User, FileText,
 } from 'lucide-react';
 import { useStore } from '../store';
-import { ApiError } from '../api/client';
+import { ApiError, mensagemDeErro } from '../api/client';
 import { rodadasApi } from '../api/endpoints';
 import { maskCurrencyBRLInput, parseCurrencyBRL, formatCurrencyBRL } from '../utils';
 import { canWriteRodadas } from '../permissions';
@@ -544,6 +544,47 @@ export function RodadaFormModal({ rodada, dataInicial, onClose, onSaved }: Rodad
     [form.convidados]
   );
 
+  /**
+   * Convidados cujo e-mail foi digitado mas não é um e-mail.
+   *
+   * Separado de `convidadosSemContato` porque são defeitos diferentes: ali falta contato,
+   * aqui o contato existe e está torto. O backend tem as duas checagens
+   * (ver `convidadoSchema`); a tela só tinha a primeira, então um "fulano@gmail" passava
+   * daqui e voltava como "Dados inválidos".
+   */
+  const convidadosComEmailInvalido = useMemo(
+    () =>
+      form.convidados
+        .map((c, i) => {
+          const email = c.email.trim();
+          // Vazio é a opção "usei o telefone" e quem cobra isso é a checagem de contato.
+          return email.length === 0 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? -1 : i;
+        })
+        .filter((i) => i >= 0),
+    [form.convidados]
+  );
+
+  /**
+   * Linhas em branco nas listas repetíveis.
+   *
+   * Todo botão "Adicionar …" insere a linha já vazia, e o servidor exige o campo principal de
+   * cada uma (`entregaSchema`, `corretorConvidadoSchema`, `visitaAgendadaSchema`). Enquanto a
+   * tela não olhava para isso, clicar em "Adicionar entrega" e não preencher travava o
+   * cadastro inteiro com um "Dados inválidos" que não apontava para lugar nenhum — e a linha
+   * culpada ainda por cima costuma estar numa seção recolhida, fora da vista.
+   */
+  const linhasEmBranco = useMemo(() => {
+    const contar = <T,>(linhas: T[], vazia: (linha: T) => boolean) => linhas.filter(vazia).length;
+    return {
+      entregas: contar(form.entregas, (e) => !e.descricao.trim()),
+      corretores: contar(form.corretoresConvidados, (c) => !c.nome.trim()),
+      convidados: contar(form.convidados, (c) => !c.nome.trim()),
+      visitas: form.possuiVisitasAgendadas
+        ? contar(form.visitasAgendadas, (v) => !v.clienteOuImobiliaria.trim())
+        : 0,
+    };
+  }, [form.entregas, form.corretoresConvidados, form.convidados, form.visitasAgendadas, form.possuiVisitasAgendadas]);
+
   /** Mesma comparação do backend: tipo + nome, ignorando caixa e espaços. */
   function temVinculo(tipo: VinculoRodadaTipo, nome: string) {
     return form.vinculos.some((v) => v.tipo === tipo && v.nome.trim().toLowerCase() === nome.trim().toLowerCase());
@@ -605,6 +646,27 @@ export function RodadaFormModal({ rodada, dataInicial, onClose, onSaved }: Rodad
         .map((i) => form.convidados[i].nome.trim() || `convidado ${i + 1}`)
         .join(', ');
       falta('convidados', 'Contato dos convidados', `Informe e-mail ou telefone de: ${nomes}`);
+    }
+    if (convidadosComEmailInvalido.length > 0) {
+      const nomes = convidadosComEmailInvalido
+        .map((i) => form.convidados[i].nome.trim() || `convidado ${i + 1}`)
+        .join(', ');
+      falta('convidados', 'E-mail dos convidados', `E-mail inválido em: ${nomes}`);
+    }
+    // Uma linha vazia numa lista repetível recusa o cadastro inteiro no servidor. A mensagem
+    // diz para preencher OU remover, porque remover costuma ser o que a pessoa quer: a linha
+    // nasceu de um clique a mais em "Adicionar".
+    if (linhasEmBranco.corretores > 0) {
+      falta('corretoresConvidados', 'Corretores convidados (seção 2)', 'Preencha o nome ou remova as linhas de corretor em branco');
+    }
+    if (linhasEmBranco.convidados > 0) {
+      falta('convidados', 'Convidados (seção 9)', 'Preencha o nome ou remova os convidados em branco');
+    }
+    if (linhasEmBranco.entregas > 0) {
+      falta('entregas', 'Responsabilidades (seção 8)', 'Preencha a descrição ou remova as entregas em branco');
+    }
+    if (linhasEmBranco.visitas > 0) {
+      falta('visitasAgendadas', 'Visitas agendadas (seção 9)', 'Preencha o cliente/imobiliária ou remova as visitas em branco');
     }
     // Mora na seção 4, longe do botão. É o campo que fazia o "Cadastrar" não responder: ele
     // não tinha ref, então a rolagem até o erro não acontecia e nada aparecia na tela.
@@ -683,7 +745,10 @@ export function RodadaFormModal({ rodada, dataInicial, onClose, onSaved }: Rodad
       onSaved?.(saved);
       onClose();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Não foi possível salvar a rodada. Tente novamente.';
+      // `mensagemDeErro` acrescenta QUAIS campos o servidor recusou. Antes daqui saía só
+      // `err.message` — ou seja, "Dados inválidos" seco, com o `details` do Zod chegando do
+      // backend e sendo jogado fora bem na hora em que ele era a única pista.
+      const msg = mensagemDeErro(err, 'Não foi possível salvar a rodada. Tente novamente.');
       setSubmitError(msg);
       // Também no toast: o aviso embaixo do formulário fica fora da vista de quem clicou no
       // botão depois de rolar onze seções.
@@ -1035,7 +1100,7 @@ export function RodadaFormModal({ rodada, dataInicial, onClose, onSaved }: Rodad
           {/* 2. Corretores envolvidos e time Phacz */}
           <CollapsibleSection title="2. Corretores envolvidos e time Phacz" defaultOpen={Boolean(rodada)}>
             <p className="text-xs font-bold uppercase tracking-widest text-gray-400">2.1 Corretores/convidados da imobiliária</p>
-            <div className="space-y-2">
+            <div ref={fieldRef('corretoresConvidados')} className="space-y-2">
               {form.corretoresConvidados.map((row, index) => (
                 <div key={row._key} className="p-3 rounded-lg border space-y-2" style={{ borderColor: '#e5e7eb', backgroundColor: '#fafafa' }}>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1239,7 +1304,7 @@ export function RodadaFormModal({ rodada, dataInicial, onClose, onSaved }: Rodad
 
           {/* 8. Responsabilidades e prazos */}
           <CollapsibleSection title="8. Responsabilidades e prazos" defaultOpen={Boolean(rodada)}>
-            <div className="space-y-2">
+            <div ref={fieldRef('entregas')} className="space-y-2">
               {form.entregas.map((row, index) => (
                 <div key={row._key} className="p-3 rounded-lg border grid grid-cols-1 sm:grid-cols-4 gap-2 items-start" style={{ borderColor: '#e5e7eb', backgroundColor: '#fafafa' }}>
                   <input className="form-input sm:col-span-2" placeholder="Descrição da entrega" value={row.descricao} onChange={(ev) => updateRow(setForm, 'entregas', index, { descricao: ev.target.value })} />
@@ -1348,7 +1413,7 @@ export function RodadaFormModal({ rodada, dataInicial, onClose, onSaved }: Rodad
             <FormLabel>Já há visitas agendadas?</FormLabel>
             <SimNaoPills value={form.possuiVisitasAgendadas} onChange={(v) => set('possuiVisitasAgendadas', v ?? false)} />
             {form.possuiVisitasAgendadas && (
-              <div className="space-y-2 pt-1">
+              <div ref={fieldRef('visitasAgendadas')} className="space-y-2 pt-1">
                 {form.visitasAgendadas.map((row, index) => (
                   <div key={row._key} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <input className="form-input" placeholder="Cliente/Imobiliária" value={row.clienteOuImobiliaria} onChange={(ev) => updateRow(setForm, 'visitasAgendadas', index, { clienteOuImobiliaria: ev.target.value })} />

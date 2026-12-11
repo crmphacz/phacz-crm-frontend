@@ -37,6 +37,21 @@ const CAMPO_LABEL: Record<string, string> = {
   resumo: 'Resumo',
   etapa: 'Etapa',
   data: 'Data',
+  // Rodada. O formulário tem onze seções recolhíveis, então o nome técnico sozinho não
+  // ajudaria: o rótulo diz em QUE seção abrir.
+  dataInicio: 'Data de início',
+  dataFim: 'Data de fim',
+  tipoAcao: 'Tipo de ação',
+  tipoAcaoOutro: 'Tipo de ação (descrição)',
+  vinculos: 'Imobiliária ou corretor',
+  corretoresConvidados: 'Corretores convidados (seção 2)',
+  metaMinParticipantes: 'Meta mínima (seção 4)',
+  eventoAgendaRoteiro: 'Roteiro do evento (seção 5)',
+  orcamentoItens: 'Itens do orçamento (seção 7)',
+  orcamentoReservaContingenciaPercentual: 'Reserva/contingência (seção 7)',
+  entregas: 'Responsabilidades (seção 8)',
+  convidados: 'Convidados (seção 9)',
+  visitasAgendadas: 'Visitas agendadas (seção 9)',
 };
 
 /**
