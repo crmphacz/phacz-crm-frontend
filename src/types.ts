@@ -115,6 +115,17 @@ export interface Interacao {
   trnConheceARegiao?: boolean;
   trnTemFeatDaEmpresa?: boolean;
   /**
+   * O perfil FOI avaliado e NENHUM dos cinco critérios acima se aplica.
+   *
+   * Sem este campo, "ninguém respondeu ainda" e "respondi, e não é nada disso" eram os mesmos
+   * cinco falsos, e a tela mostrava "Ainda não preenchido" num treinamento já avaliado — o
+   * parceiro fora do perfil ficava para sempre na fila de pendências de quem o avaliou.
+   *
+   * Exclusivo com os cinco (o servidor recusa marcar os dois lados) e sem efeito em indicador:
+   * qualificado continua sendo "os cinco marcados", que fora do fit justamente não é.
+   */
+  trnForaDoFit?: boolean;
+  /**
    * Observação livre sobre o perfil, opcional. Não pesa em indicador nenhum: o que qualifica o
    * treinamento continuam sendo as cinco caixas. Aqui fica o que elas não cabem. Vazio quando
    * ninguém escreveu.

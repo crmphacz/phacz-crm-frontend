@@ -178,6 +178,7 @@ export interface ApiInteracao {
   trnVendeOTicket?: boolean | null;
   trnConheceARegiao?: boolean | null;
   trnTemFeatDaEmpresa?: boolean | null;
+  trnForaDoFit?: boolean | null;
   trnObservacao?: string | null;
 }
 
@@ -340,6 +341,10 @@ function mapInteracaoFromApi(i: ApiInteracao): Interacao {
     trnVendeOTicket: i.trnVendeOTicket ?? false,
     trnConheceARegiao: i.trnConheceARegiao ?? false,
     trnTemFeatDaEmpresa: i.trnTemFeatDaEmpresa ?? false,
+    // "Avaliei, e não é nada disso" — o que distingue o perfil respondido do nunca aberto.
+    // Histórico anterior a este campo vem sem ele, e `false` é a leitura certa: nenhum
+    // treinamento gravado antes dele pôde ser marcado como fora do fit.
+    trnForaDoFit: i.trnForaDoFit ?? false,
     // Histórico anterior a este campo vem sem ele — '' e não undefined, para a tela não ter
     // que checar os dois.
     trnObservacao: i.trnObservacao ?? '',
