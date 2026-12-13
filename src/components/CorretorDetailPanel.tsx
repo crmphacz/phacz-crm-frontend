@@ -16,6 +16,7 @@ import {
   camposPendentesDoErro, mensagemEtapaBloqueada, STATUS_UNIDADE_CONFIG,
   MODALIDADE_LABEL, PEDE_MODALIDADE, PEDE_EMPREENDIMENTO, PEDE_PERIODO, PERMITE_VARIOS_DIAS,
   CRITERIOS_TREINAMENTO, LIMITE_OBSERVACAO_PERFIL, PEDE_QUALIFICADO, treinamentoJaComecou, criteriosMarcados,
+  CAMPO_FORA_DO_FIT, LABEL_FORA_DO_FIT, perfilDoTreinamentoRespondido,
   PODE_CANCELAR,
   diaDeDatetimeLocal, horaDeDatetimeLocal, juntarDiaEHora, somarHorasDatetimeLocal,
   formatPeriodoAtividade, nomeDoAnexo, anexoEhAudio, ACCEPT_ANEXO_ATIVIDADE,
@@ -202,6 +203,8 @@ export function CorretorDetailPanel() {
   const [actType, setActType] = useState<TipoInteracao>('nota');
   /** Critérios de perfil marcados no treinamento — ver CRITERIOS_TREINAMENTO. */
   const [actCriterios, setActCriterios] = useState<string[]>([]);
+  /** "Avaliei, e nenhum dos cinco se aplica" — exclusivo com `actCriterios`. */
+  const [actForaDoFit, setActForaDoFit] = useState(false);
   /** Observação livre do perfil, opcional — o contexto que as cinco caixas não cabem. */
   const [actObservacaoPerfil, setActObservacaoPerfil] = useState('');
   /** Atendimento qualificado do SÕMMAR — gera cupom de sorteio (item 8.1). */
@@ -233,6 +236,8 @@ export function CorretorDetailPanel() {
   // está com as caixas abertas, o que está marcado nelas e se está salvando.
   const [perfilInteracaoId, setPerfilInteracaoId] = useState<string | null>(null);
   const [perfilCriterios, setPerfilCriterios] = useState<string[]>([]);
+  /** "Avaliei, e nenhum dos cinco se aplica" — exclusivo com `perfilCriterios`. */
+  const [perfilForaDoFit, setPerfilForaDoFit] = useState(false);
   const [perfilObservacao, setPerfilObservacao] = useState('');
   const [salvandoPerfil, setSalvandoPerfil] = useState(false);
   useEffect(() => {
@@ -474,6 +479,7 @@ export function CorretorDetailPanel() {
         ...(perfilNoFormulario
           ? {
               ...Object.fromEntries(CRITERIOS_TREINAMENTO.map((c) => [c.campo, actCriterios.includes(c.campo)])),
+              [CAMPO_FORA_DO_FIT]: actForaDoFit,
               // Mesma condição das caixas: a observação é parte do perfil, e perfil que não
               // foi perguntado não se grava.
               trnObservacao: actObservacaoPerfil.trim() || undefined,
@@ -482,6 +488,7 @@ export function CorretorDetailPanel() {
       });
       setActResumo(''); setActType('nota'); setActResponsavelId(currentUser?.id ?? ''); setActData(nowForDatetimeLocal()); setActPropostaId('');
       setActModalidade(''); setActEmpreendimento(''); setActDataFim(''); setActCriterios([]);
+      setActForaDoFit(false);
       setActObservacaoPerfil('');
       setActQualificado(false);
       setActAnexos([]); setActErroUpload('');
@@ -497,6 +504,7 @@ export function CorretorDetailPanel() {
   function abrirPerfilTreinamento(inter: Interacao) {
     setPerfilInteracaoId(inter.id);
     setPerfilCriterios(criteriosMarcados(inter as unknown as Record<string, unknown>));
+    setPerfilForaDoFit(inter.trnForaDoFit === true);
     setPerfilObservacao(inter.trnObservacao ?? '');
   }
 
@@ -513,6 +521,9 @@ export function CorretorDetailPanel() {
     try {
       await salvarPerfilTreinamento(corretor.id, interacaoId, {
         ...Object.fromEntries(CRITERIOS_TREINAMENTO.map((c) => [c.campo, perfilCriterios.includes(c.campo)])),
+        // Vai sempre, marcado ou não, pelo mesmo motivo dos cinco: desmarcar o fora do fit
+        // precisa chegar ao banco, senão o treinamento reavaliado continuaria fora do fit.
+        [CAMPO_FORA_DO_FIT]: perfilForaDoFit,
         // Sempre presente, inclusive em branco: apagar a observação escrita antes precisa
         // valer tanto quanto escrevê-la, e o servidor trata '' como "apague".
         trnObservacao: perfilObservacao.trim(),
@@ -1669,10 +1680,12 @@ export function CorretorDetailPanel() {
                         <label className="text-xs font-semibold" style={{ color: '#92400e' }}>
                           Perfil do parceiro
                         </label>
-                        <span className="text-[11px] font-bold" style={{ color: actCriterios.length === CRITERIOS_TREINAMENTO.length ? '#166534' : '#92400e' }}>
-                          {actCriterios.length === CRITERIOS_TREINAMENTO.length
-                            ? 'Conta como qualificado'
-                            : `${actCriterios.length} de ${CRITERIOS_TREINAMENTO.length}`}
+                        <span className="text-[11px] font-bold" style={{ color: actForaDoFit ? '#6b7280' : actCriterios.length === CRITERIOS_TREINAMENTO.length ? '#166534' : '#92400e' }}>
+                          {actForaDoFit
+                            ? 'Fora do fit'
+                            : actCriterios.length === CRITERIOS_TREINAMENTO.length
+                              ? 'Conta como qualificado'
+                              : `${actCriterios.length} de ${CRITERIOS_TREINAMENTO.length}`}
                         </span>
                       </div>
                       <div className="space-y-1.5">
@@ -1681,16 +1694,37 @@ export function CorretorDetailPanel() {
                             <input
                               type="checkbox"
                               checked={actCriterios.includes(c.campo)}
-                              onChange={(e) =>
+                              // Marcar um critério derruba o fora do fit: dizer que o parceiro
+                              // vende o ticket e que nada se aplica a ele é a mesma linha
+                              // afirmando duas coisas opostas — o servidor recusa o corpo.
+                              onChange={(e) => {
+                                if (e.target.checked) setActForaDoFit(false);
                                 setActCriterios((atual) =>
                                   e.target.checked ? [...atual, c.campo] : atual.filter((x) => x !== c.campo)
-                                )
-                              }
+                                );
+                              }}
                             />
                             {c.label}
                           </label>
                         ))}
                       </div>
+                      {/* A sexta caixa, que não é critério: "avaliei e não é nada disso". Fica
+                          separada das cinco, com um traço no meio, porque marcá-la não soma
+                          nada no indicador — ela só diz que o perfil deixou de estar em branco. */}
+                      <label
+                        className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer mt-2 pt-2"
+                        style={{ borderTop: '1px dashed #fcd34d' }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={actForaDoFit}
+                          onChange={(e) => {
+                            setActForaDoFit(e.target.checked);
+                            if (e.target.checked) setActCriterios([]);
+                          }}
+                        />
+                        {LABEL_FORA_DO_FIT}
+                      </label>
                       <div className="mt-3">
                         <label className="text-xs font-semibold block mb-1" style={{ color: '#92400e' }}>
                           Observação <span className="font-normal" style={{ color: '#a16207' }}>(opcional)</span>
@@ -1711,7 +1745,8 @@ export function CorretorDetailPanel() {
                       <p className="text-[11px] mt-2" style={{ color: '#a16207' }}>
                         O treinamento é registrado de qualquer forma. Os cinco critérios juntos
                         é que o tornam <strong>qualificado</strong> no indicador do bimestre — a
-                        observação não pesa no indicador.
+                        observação não pesa no indicador. <strong>Fora do fit</strong> também não
+                        qualifica: ele serve para o perfil parar de aparecer como pendente.
                       </p>
                     </div>
                   )}
@@ -1836,6 +1871,12 @@ export function CorretorDetailPanel() {
                     inter.tipo === 'treinamento' && !cancelado && treinamentoJaComecou(inter.data);
                   const marcados = criteriosMarcados(inter as unknown as Record<string, unknown>);
                   const perfilCompleto = marcados.length === CRITERIOS_TREINAMENTO.length;
+                  // Avaliado e nenhum critério se aplica. Não é "zero de cinco": é a resposta
+                  // que faltava para o treinamento já avaliado parar de cobrar preenchimento.
+                  const foraDoFit = inter.trnForaDoFit === true;
+                  const perfilRespondido = perfilDoTreinamentoRespondido(
+                    inter as unknown as Record<string, unknown>
+                  );
                   const editandoPerfil = perfilInteracaoId === inter.id;
                   return (
                     <div
@@ -1946,11 +1987,13 @@ export function CorretorDetailPanel() {
                               </span>
                               <span
                                 className="font-bold flex-shrink-0"
-                                style={{ color: perfilCompleto ? '#166534' : '#92400e' }}
+                                style={{ color: foraDoFit ? '#6b7280' : perfilCompleto ? '#166534' : '#92400e' }}
                               >
-                                {perfilCompleto
-                                  ? 'Conta como qualificado'
-                                  : `${marcados.length} de ${CRITERIOS_TREINAMENTO.length}`}
+                                {foraDoFit
+                                  ? 'Fora do fit'
+                                  : perfilCompleto
+                                    ? 'Conta como qualificado'
+                                    : `${marcados.length} de ${CRITERIOS_TREINAMENTO.length}`}
                               </span>
                             </div>
 
@@ -1965,18 +2008,35 @@ export function CorretorDetailPanel() {
                                       <input
                                         type="checkbox"
                                         checked={perfilCriterios.includes(c.campo)}
-                                        onChange={(e) =>
+                                        // Marcar um critério derruba o fora do fit — ver a
+                                        // mesma regra no formulário de registro, acima.
+                                        onChange={(e) => {
+                                          if (e.target.checked) setPerfilForaDoFit(false);
                                           setPerfilCriterios((atual) =>
                                             e.target.checked
                                               ? [...atual, c.campo]
                                               : atual.filter((x) => x !== c.campo)
-                                          )
-                                        }
+                                          );
+                                        }}
                                       />
                                       {c.label}
                                     </label>
                                   ))}
                                 </div>
+                                <label
+                                  className="flex items-center gap-2 text-gray-700 cursor-pointer mt-2 pt-2"
+                                  style={{ borderTop: '1px dashed #fcd34d' }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={perfilForaDoFit}
+                                    onChange={(e) => {
+                                      setPerfilForaDoFit(e.target.checked);
+                                      if (e.target.checked) setPerfilCriterios([]);
+                                    }}
+                                  />
+                                  {LABEL_FORA_DO_FIT}
+                                </label>
                                 <div className="mt-2.5">
                                   <label className="block font-semibold mb-1" style={{ color: '#92400e' }}>
                                     Observação{' '}
@@ -2018,10 +2078,16 @@ export function CorretorDetailPanel() {
                               </>
                             ) : (
                               <>
-                                {marcados.length === 0 ? (
+                                {foraDoFit ? (
+                                  <p className="mt-1" style={{ color: '#4b5563' }}>
+                                    <strong>Fora do fit.</strong> O perfil foi avaliado e nenhum
+                                    dos cinco critérios se aplica a este parceiro.
+                                  </p>
+                                ) : !perfilRespondido ? (
                                   <p className="mt-1" style={{ color: '#a16207' }}>
                                     Ainda não preenchido. Agora que o treinamento aconteceu, marque
-                                    o que você viu do parceiro.
+                                    o que você viu do parceiro — ou <strong>fora do fit</strong>, se
+                                    nenhum dos critérios se aplicar.
                                   </p>
                                 ) : (
                                   <ul className="mt-1.5 space-y-0.5">
@@ -2060,9 +2126,9 @@ export function CorretorDetailPanel() {
                                     className="mt-2 font-semibold hover:underline"
                                     style={{ color: '#b45309' }}
                                   >
-                                    {marcados.length === 0
-                                      ? 'Preencher perfil do parceiro'
-                                      : 'Editar perfil do parceiro'}
+                                    {perfilRespondido
+                                      ? 'Editar perfil do parceiro'
+                                      : 'Preencher perfil do parceiro'}
                                   </button>
                                 )}
                               </>

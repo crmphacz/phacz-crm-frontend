@@ -274,6 +274,9 @@ export const corretoresApi = {
         trnVendeOTicket: data.trnVendeOTicket,
         trnConheceARegiao: data.trnConheceARegiao,
         trnTemFeatDaEmpresa: data.trnTemFeatDaEmpresa,
+        // Avaliado, e nenhum dos cinco se aplica — não é um sexto critério, é o que separa o
+        // perfil respondido do nunca preenchido.
+        trnForaDoFit: data.trnForaDoFit,
         // Observação do perfil — opcional, e só vem quando as caixas foram mostradas.
         trnObservacao: data.trnObservacao,
       },

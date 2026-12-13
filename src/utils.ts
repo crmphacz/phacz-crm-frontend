@@ -541,6 +541,32 @@ export const CRITERIOS_TREINAMENTO = [
 ] as const;
 
 /**
+ * A sexta caixa, que não é um critério: "avaliei o parceiro e ele não se encaixa em nenhum dos
+ * cinco acima".
+ *
+ * Nasceu de um pedido do SDR. Sem ela, o treinamento avaliado em que nada se aplicava era
+ * idêntico ao treinamento que ninguém abriu — cinco caixas vazias nos dois casos —, e a tela
+ * cobrava "Ainda não preenchido" de quem já tinha preenchido. O parceiro fora do perfil é uma
+ * resposta, e das úteis: é ele que explica por que o indicador do bimestre não subiu.
+ *
+ * EXCLUSIVA com os cinco, aqui e no servidor: marcá-la limpa os critérios, e marcar um critério
+ * a derruba. As duas coisas juntas afirmariam o contrário uma da outra na mesma linha.
+ */
+export const CAMPO_FORA_DO_FIT = 'trnForaDoFit';
+export const LABEL_FORA_DO_FIT = 'Fora do fit — nenhum dos itens acima';
+
+/**
+ * O perfil daquele treinamento já foi respondido por alguém?
+ *
+ * Respondido é ter marcado QUALQUER COISA: um critério ou o fora do fit. O que não conta é a
+ * observação — ela é opcional e pode ter sido escrita sobre outro assunto ("remarcar com o
+ * sócio"), então texto escrito não equivale a perfil avaliado.
+ */
+export function perfilDoTreinamentoRespondido(inter: Record<string, unknown>): boolean {
+  return inter[CAMPO_FORA_DO_FIT] === true || criteriosMarcados(inter).length > 0;
+}
+
+/**
  * Teto da observação do perfil do parceiro — o mesmo número do servidor
  * (LIMITE_OBSERVACAO_PERFIL em modules/corretores/routes.ts). Aqui ele serve ao contador e ao
  * `maxLength` do campo: é melhor o texto parar de crescer na frente de quem escreve do que
