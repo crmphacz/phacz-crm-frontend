@@ -31,7 +31,10 @@ export const TIPOS_DE_ACAO_RODADA: TipoAcaoConfig[] = [
   // Laranja da casa, escurecido: o tom original (#d55006) ficava em 3.97:1 sobre este fundo,
   // abaixo do mínimo de leitura para texto pequeno.
   { value: 'rodada', label: 'Rodada', cor: '#9a3412', corBg: '#fff7ed' },
-  { value: 'cafe_na_obra', label: 'Café na obra', cor: '#15803d', corBg: '#f0fdf4' },
+  // Só "Café", a pedido da cliente: a ação deixou de ser sempre na obra. O `value` continua
+  // `cafe_na_obra` de propósito — é o enum gravado no banco em toda rodada já cadastrada, e
+  // renomeá-lo trocaria um rótulo por uma migração.
+  { value: 'cafe_na_obra', label: 'Café', cor: '#15803d', corBg: '#f0fdf4' },
   { value: 'evento_externo', label: 'Evento externo', cor: '#7c3aed', corBg: '#f5f3ff' },
   { value: 'trafego_pago', label: 'Tráfego pago', cor: '#0e7490', corBg: '#ecfeff' },
   { value: 'almoco_jantar', label: 'Almoço/Jantar', cor: '#be185d', corBg: '#fdf2f8' },
