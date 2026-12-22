@@ -339,7 +339,12 @@ export function canAccessView(user: UserProfile | null, view: ViewMode): boolean
       //
       // É também o único lugar do sistema que mostra corretor ARQUIVADO: o Pipeline esconde
       // sempre. Sem esta tela, o SDR não tinha como rever quem ele mesmo tinha arquivado.
-      return user.cargo === 'Marketing' || user.cargo === 'SDR';
+      //
+      // O GV entrou junto, com uma diferença que não é deste arquivo: a listagem dele vem
+      // recortada ao próprio kanban mais o pool da Oportunidade GR (getCorretorScreenScope no
+      // backend). Ele vê a MESMA tela, com MENOS linhas — e é o recorte certo, o mesmo que
+      // ele já tem no Pipeline.
+      return user.cargo === 'Marketing' || user.cargo === 'SDR' || user.cargo === 'GV';
     case 'clientes':
       // O SDR entra porque é aqui que se cadastra cliente final escolhendo o corretor — sem a
       // tela, a permissão de cadastrar não teria onde ser usada.
