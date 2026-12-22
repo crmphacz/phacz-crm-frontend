@@ -4,7 +4,7 @@ import {
   X, ChevronRight, ChevronLeft, Mail, Building2,
   Users, Clock, Tag, MessageSquare, FileText, Banknote,
   Plus, ExternalLink, CheckCircle2, XCircle, AlertCircle,
-  Trash2, ArrowUpRight, Archive, Trophy, Link, Phone,
+  Trash2, ArrowUpRight, Archive, ArchiveRestore, Trophy, Link, Phone,
   Edit3, CalendarClock, CheckCheck, Paperclip, Download, Circle,
 } from 'lucide-react';
 import { useStore, useSelectedCorretor } from '../store';
@@ -99,6 +99,7 @@ export function CorretorDetailPanel() {
   const removePropostaAnexo = useStore((s) => s.removePropostaAnexo);
   const gerarNegocio = useStore((s) => s.gerarNegocio);
   const archiveCorretor = useStore((s) => s.archiveCorretor);
+  const unarchiveCorretor = useStore((s) => s.unarchiveCorretor);
   const corretores = useStore((s) => s.corretores);
   const users = useStore((s) => s.users);
   const hydrateCorretorDetail = useStore((s) => s.hydrateCorretorDetail);
@@ -128,6 +129,7 @@ export function CorretorDetailPanel() {
   const [movingStage, setMovingStage] = useState(false);
   const [savingActivity, setSavingActivity] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [unarchiving, setUnarchiving] = useState(false);
   const [gerandoNegocioId, setGerandoNegocioId] = useState<string | null>(null);
   const [removingClienteId, setRemovingClienteId] = useState<string | null>(null);
   const [propostaBusyId, setPropostaBusyId] = useState<string | null>(null);
@@ -735,6 +737,25 @@ export function CorretorDetailPanel() {
     }
   }
 
+  /**
+   * Desfaz o arquivamento. Sem confirmação, diferente do arquivar: reativar não destrói nada —
+   * o card volta para a etapa em que parou — e errar o clique se desfaz arquivando de novo.
+   *
+   * O painel continua aberto no fim, e de propósito: a pessoa acabou de reativar o corretor
+   * justamente para fazer alguma coisa com ele.
+   */
+  async function handleUnarchive() {
+    if (unarchiving) return;
+    setUnarchiving(true);
+    try {
+      await unarchiveCorretor(corretor.id);
+    } catch (err) {
+      alertError(err, 'Não foi possível reativar o corretor.');
+    } finally {
+      setUnarchiving(false);
+    }
+  }
+
   function toggleInteresse(id: TipoInteresse) {
     const current = shown('tiposInteresse');
     const updated = current.includes(id) ? current.filter((i) => i !== id) : [...current, id];
@@ -934,14 +955,31 @@ export function CorretorDetailPanel() {
                   Marcar como Ganho
                 </button>
               )}
-              <button
-                onClick={() => setShowArchiveConfirm(true)}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 border transition-colors"
-                style={{ borderColor: '#e5e7eb' }}
-              >
-                <Archive size={13} />
-                Arquivar
-              </button>
+              {/* No card arquivado o botão é o contrário: arquivar de novo o que já está
+                  arquivado não faz nada, e era o único botão oferecido ali. O caminho de
+                  volta existia só para quem descobrisse que clicar numa etapa reativa o
+                  card — ninguém descobre isso sozinho. */}
+              {corretor.status === 'arquivado' ? (
+                <button
+                  onClick={handleUnarchive}
+                  disabled={unarchiving}
+                  title="O corretor volta para a etapa em que parou e reaparece no Pipeline"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                  style={{ backgroundColor: '#0f766e' }}
+                >
+                  {unarchiving ? <Spinner size={13} /> : <ArchiveRestore size={13} />}
+                  {unarchiving ? 'Reativando…' : 'Reativar corretor'}
+                </button>
+              ) : (
+                <button
+                  onClick={() => setShowArchiveConfirm(true)}
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 border transition-colors"
+                  style={{ borderColor: '#e5e7eb' }}
+                >
+                  <Archive size={13} />
+                  Arquivar
+                </button>
+              )}
             </div>
           </fieldset>
 
@@ -2722,10 +2760,14 @@ export function CorretorDetailPanel() {
       })()}
 
       {/* Confirm modals */}
+      {/* Diz PARA ONDE o card vai, e não só que ele "pode ser reativado". A frase anterior
+          deixava a impressão de que o corretor sumia: quem arquivava não sabia onde
+          procurá-lo depois, e o Pipeline — onde todo mundo procura — é justamente o único
+          lugar em que o arquivado nunca aparece. */}
       {showArchiveConfirm && (
         <ConfirmModal
           title="Arquivar corretor?"
-          description="O corretor será arquivado mas não excluído. Poderá ser reativado manualmente."
+          description="O corretor não é excluído: ele sai do Pipeline e continua em Corretores, no filtro de status “Arquivados”, com todo o histórico. De lá dá para reativar quando quiser."
           confirmLabel="Arquivar"
           confirmColor="#dc2626"
           onConfirm={handleArchive}

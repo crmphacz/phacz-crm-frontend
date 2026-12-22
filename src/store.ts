@@ -279,6 +279,8 @@ interface StoreState {
   updateCorretor: (id: string, updates: Partial<Corretor>) => Promise<void>;
   moveCorretor: (id: string, toEtapa: number) => Promise<void>;
   archiveCorretor: (id: string, motivo: string) => Promise<void>;
+  /** Desfaz o arquivamento — o card volta a ATIVO, na mesma etapa, e reaparece no Pipeline. */
+  unarchiveCorretor: (id: string) => Promise<void>;
   markAsWon: (id: string, valor: number) => Promise<void>;
   markAsLost: (id: string, motivo: string) => Promise<void>;
   deleteCorretor: (id: string) => Promise<void>;
@@ -788,6 +790,11 @@ export const useStore = create<StoreState>()((set, get) => ({
 
   archiveCorretor: async (id, motivo) => {
     const updated = await corretoresApi.archive(id, motivo);
+    set((state) => ({ corretores: state.corretores.map((l) => (l.id === id ? comCamposDaListagem(updated, l) : l)) }));
+  },
+
+  unarchiveCorretor: async (id) => {
+    const updated = await corretoresApi.unarchive(id);
     set((state) => ({ corretores: state.corretores.map((l) => (l.id === id ? comCamposDaListagem(updated, l) : l)) }));
   },
 

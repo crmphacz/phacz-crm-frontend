@@ -191,6 +191,15 @@ export const corretoresApi = {
     apiFetch<ApiCorretor>(`/api/corretores/${id}/move`, { method: 'POST', body: { etapa } }).then(mapCorretorFromApi),
   archive: (id: string, motivo: string): Promise<Corretor> =>
     apiFetch<ApiCorretor>(`/api/corretores/${id}/archive`, { method: 'POST', body: { motivo } }).then(mapCorretorFromApi),
+  /**
+   * Desfaz o arquivamento: o card volta a ATIVO na mesma etapa e reaparece no Pipeline.
+   *
+   * Rota própria, e não um `move` para a etapa atual: mover dispara a automação de etapa, e um
+   * card parado na 5 ou na 6 mandaria aviso de "novo corretor distribuído" para o GR ou o GV
+   * por uma distribuição que não aconteceu.
+   */
+  unarchive: (id: string): Promise<Corretor> =>
+    apiFetch<ApiCorretor>(`/api/corretores/${id}/unarchive`, { method: 'POST' }).then(mapCorretorFromApi),
   markAsWon: (id: string, valor: number): Promise<Corretor> =>
     apiFetch<ApiCorretor>(`/api/corretores/${id}/mark-won`, { method: 'POST', body: { valor } }).then(mapCorretorFromApi),
   markAsLost: (id: string, motivo: string): Promise<Corretor> =>
