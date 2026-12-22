@@ -333,7 +333,13 @@ export function canAccessView(user: UserProfile | null, view: ViewMode): boolean
       // Marketing não tem acesso a kanban; SDR/GV/GR têm (com posse por card).
       return user.cargo !== 'Marketing';
     case 'corretores':
-      return user.cargo === 'Marketing';
+      // O SDR entrou depois, e era uma permissão sem tela: ele já pode CRIAR corretor (ver
+      // `canCreateCorretor`, e o `requireRole` da rota de criação no backend) e já enxerga a
+      // base inteira na listagem — só não alcançava a tela onde as duas coisas acontecem.
+      //
+      // É também o único lugar do sistema que mostra corretor ARQUIVADO: o Pipeline esconde
+      // sempre. Sem esta tela, o SDR não tinha como rever quem ele mesmo tinha arquivado.
+      return user.cargo === 'Marketing' || user.cargo === 'SDR';
     case 'clientes':
       // O SDR entra porque é aqui que se cadastra cliente final escolhendo o corretor — sem a
       // tela, a permissão de cadastrar não teria onde ser usada.
