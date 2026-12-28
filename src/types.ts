@@ -1119,6 +1119,11 @@ export interface PlacarPessoa {
   nome: string;
   cargo: CargoPlacar;
   cor: string;
+  /**
+   * Se o perfil está ativo HOJE. Quem sai continua no placar dos meses em que trabalhou —
+   * desativar não apaga o passado —, então a tela precisa marcar a linha de quem já não está.
+   */
+  ativo: boolean;
   metricas: ValorMetrica[];
   gruposMeta: ValorGrupoMeta[];
 }
@@ -1130,6 +1135,10 @@ export interface Placar {
   /** Meta geral de vendas do mês e como ficou rateada entre os GVs. */
   metaVendas: {
     total: number;
+    /**
+     * Quantos GVs dividem a meta NO MÊS consultado — inclui quem saiu depois dele. É o mesmo
+     * recorte de `pessoas`, para a soma das linhas fechar com `total`.
+     */
     gvsAtivos: number;
     porGv: number;
   };
@@ -1183,6 +1192,8 @@ export interface IndicadoresPessoa {
   nome: string;
   cargo: CargoPlacar;
   cor: string;
+  /** Se o perfil está ativo HOJE — ver PlacarPessoa.ativo. */
+  ativo: boolean;
   indicadores: ValorIndicador[];
   /** Nota ponderada de 0 a 100, considerando só os indicadores com meta definida. */
   nota: number;
