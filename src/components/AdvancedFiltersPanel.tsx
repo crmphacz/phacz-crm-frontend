@@ -38,7 +38,15 @@ export function AdvancedFiltersPanel() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const responsavelNomes = [...new Set(users.filter((u) => u.ativo).map((u) => u.nome))].sort();
+  /**
+   * Inclui quem saiu, ao contrário dos seletores de responsável.
+   *
+   * Aqui não se ESCOLHE ninguém — procura-se. Os cards de quem saiu continuam na base com o
+   * nome dela no campo de responsável, e tirá-la da lista deixava centenas de cards sem
+   * nenhuma forma de serem encontrados por esse filtro. Quem é desativado some de onde se
+   * atribui trabalho novo (ver NewCorretorModal e o painel do card), não de onde se consulta.
+   */
+  const responsavelNomes = [...new Set(users.map((u) => u.nome))].sort();
 
   const activeCount = [
     filterEtapa !== 'all', filterResponsavel !== 'all', filterCanalOrigem !== 'all', filterTipoInteracao !== 'all',

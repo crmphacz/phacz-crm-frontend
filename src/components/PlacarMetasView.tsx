@@ -334,15 +334,18 @@ export function PlacarMetasView() {
             <span className="text-sm font-bold text-gray-800">{formatCurrencyBRL(placar.metaVendas.total)}</span>
           )}
 
+          {/* "deste mês", e não "ativos": o divisor são os GVs que estavam na equipe no mês
+              consultado, inclusive quem saiu depois. É o mesmo recorte dos cartões acima — se
+              fosse "ativos hoje", a soma das linhas não fecharia com a meta do mês. */}
           <span className="text-xs text-gray-500">
             {placar.metaVendas.gvsAtivos > 0 ? (
               <>
                 dividida entre <strong>{placar.metaVendas.gvsAtivos}</strong>{' '}
-                {placar.metaVendas.gvsAtivos === 1 ? 'GV ativo' : 'GVs ativos'} ={' '}
+                {placar.metaVendas.gvsAtivos === 1 ? 'GV deste mês' : 'GVs deste mês'} ={' '}
                 <strong style={{ color: '#d55006' }}>{formatCurrencyBRL(placar.metaVendas.porGv)}</strong> para cada
               </>
             ) : (
-              'nenhum GV ativo para dividir a meta'
+              'nenhum GV neste mês para dividir a meta'
             )}
           </span>
         </div>
@@ -383,7 +386,7 @@ export function PlacarMetasView() {
                 <CartaoPessoa
                   key={p.userId}
                   pessoa={p}
-                  ativo={pessoa?.userId === p.userId}
+                  selecionado={pessoa?.userId === p.userId}
                   onClick={() => setPessoaId(p.userId)}
                 />
               ))}
@@ -496,8 +499,14 @@ function ModalEmpreendimentos({ metrica, definicao, pessoaNome, periodo, onFecha
   );
 }
 
-/** Cartão de resumo: quantas metas a pessoa já bateu no mês. */
-function CartaoPessoa({ pessoa, ativo, onClick }: { pessoa: PlacarPessoa; ativo: boolean; onClick: () => void }) {
+/**
+ * Cartão de resumo: quantas metas a pessoa já bateu no mês.
+ *
+ * `selecionado` é o cartão aberto na tela. Não confundir com `pessoa.ativo`, que é outra coisa:
+ * se o perfil existe hoje. Quem sai da empresa continua no placar dos meses em que trabalhou,
+ * e é por isso que as duas ideias convivem aqui.
+ */
+function CartaoPessoa({ pessoa, selecionado, onClick }: { pessoa: PlacarPessoa; selecionado: boolean; onClick: () => void }) {
   // As linhas que dividem uma meta entram pelo grupo, e não uma a uma: quem é cobrado é o
   // conjunto. Elas próprias já vêm com meta 0, então não se contam duas vezes aqui.
   const comMeta = [...pessoa.metricas, ...pessoa.gruposMeta].filter((m) => m.meta > 0);
@@ -508,13 +517,26 @@ function CartaoPessoa({ pessoa, ativo, onClick }: { pessoa: PlacarPessoa; ativo:
     <button
       onClick={onClick}
       className="bg-white rounded-2xl border p-4 text-left transition-all hover:shadow-md"
-      style={{ borderColor: ativo ? '#d55006' : '#e5e7eb', borderWidth: ativo ? 2 : 1 }}
+      style={{ borderColor: selecionado ? '#d55006' : '#e5e7eb', borderWidth: selecionado ? 2 : 1 }}
     >
       <div className="flex items-center gap-2 mb-2">
         <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: pessoa.cor || '#d55006' }} />
         <p className="text-sm font-bold text-gray-800 truncate">{pessoa.nome}</p>
       </div>
-      <p className="text-xs text-gray-400 mb-2">{pessoa.cargo}</p>
+      <div className="flex items-center gap-1.5 mb-2">
+        <p className="text-xs text-gray-400">{pessoa.cargo}</p>
+        {/* Quem saiu continua no mês em que trabalhou. Sem esta marca, quem abre um mês antigo
+            acha que a equipe de hoje é outra — ou que o perfil voltou. */}
+        {!pessoa.ativo && (
+          <span
+            className="text-[10px] font-bold px-1.5 py-0.5 rounded"
+            style={{ backgroundColor: '#f3f4f6', color: '#6b7280' }}
+            title="Perfil desativado. Os números deste mês continuam valendo."
+          >
+            Já saiu
+          </span>
+        )}
+      </div>
       {comMeta.length === 0 ? (
         <p className="text-xs text-gray-400">Sem metas definidas</p>
       ) : (

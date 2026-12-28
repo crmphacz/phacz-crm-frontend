@@ -241,6 +241,17 @@ function CartaoPessoa({ pessoa, defPorChave, editavel, rascunho, onEditar }: {
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: '#f1f5f9', color: '#475569' }}>
             {pessoa.cargo}
           </span>
+          {/* Quem saiu continua apurado nos bimestres em que trabalhou. Sem esta marca, quem
+              abre um bimestre antigo acha que a equipe de hoje é outra. */}
+          {!pessoa.ativo && (
+            <span
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0"
+              style={{ backgroundColor: '#f3f4f6', color: '#6b7280' }}
+              title="Perfil desativado. A apuração deste bimestre continua valendo."
+            >
+              Já saiu
+            </span>
+          )}
         </div>
         <div className="text-right flex-shrink-0">
           <p className="text-lg font-bold leading-none" style={{ color: corDaNota }}>{pessoa.nota.toFixed(0)}</p>
