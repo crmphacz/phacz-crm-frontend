@@ -22,6 +22,7 @@ import type {
   LogAcao, TipoInteracao, AniversarioAgenda, SaudacaoAniversario, CreateWhatsappCampaignPayload,
   EventoAgenda, EventoAgendaDetalhe,
   TabelaEmpreendimentoResumo, TabelaEmpreendimentoDetalhe, CelulaAlterada, LembreteCompromisso,
+  CorretorDuplicado,
 } from '../types';
 
 export type { CreateCorretorPayload, AppUser } from './mappers.js';
@@ -200,6 +201,19 @@ export const corretoresApi = {
    */
   unarchive: (id: string): Promise<Corretor> =>
     apiFetch<ApiCorretor>(`/api/corretores/${id}/unarchive`, { method: 'POST' }).then(mapCorretorFromApi),
+  /**
+   * Cards que são provavelmente a mesma pessoa deste — pela MESMA regra do cadastro (telefone
+   * e CPF), e não por nome: os pares reais quase nunca têm o nome igual ("Rudi Sauer" e "Alpha
+   * Negócios Imobiliários (Rudi)"), então procurar por nome é o que não acha nenhum deles.
+   */
+  duplicados: (id: string): Promise<CorretorDuplicado[]> =>
+    apiFetch<CorretorDuplicado[]>(`/api/corretores/${id}/duplicados`),
+  /**
+   * Junta o duplicado NESTE card: o histórico dele vem para cá e ele é arquivado. Só Diretoria.
+   */
+  juntar: (id: string, duplicadoId: string): Promise<Corretor> =>
+    apiFetch<ApiCorretor>(`/api/corretores/${id}/juntar`, { method: 'POST', body: { duplicadoId } })
+      .then(mapCorretorFromApi),
   markAsWon: (id: string, valor: number): Promise<Corretor> =>
     apiFetch<ApiCorretor>(`/api/corretores/${id}/mark-won`, { method: 'POST', body: { valor } }).then(mapCorretorFromApi),
   markAsLost: (id: string, motivo: string): Promise<Corretor> =>

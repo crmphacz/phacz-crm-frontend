@@ -4,7 +4,7 @@ import {
   X, ChevronRight, ChevronLeft, Mail, Building2,
   Users, Clock, Tag, MessageSquare, FileText, Banknote,
   Plus, ExternalLink, CheckCircle2, XCircle, AlertCircle,
-  Trash2, ArrowUpRight, Archive, ArchiveRestore, Trophy, Link, Phone,
+  Trash2, ArrowUpRight, Archive, ArchiveRestore, Merge, Trophy, Link, Phone,
   Edit3, CalendarClock, CheckCheck, Paperclip, Download, Circle,
 } from 'lucide-react';
 import { useStore, useSelectedCorretor } from '../store';
@@ -35,6 +35,7 @@ import { CancelarTreinamentoModal } from './CancelarTreinamentoModal';
 import { WhatsappIcon } from './WhatsappIcon';
 import { Spinner, InlineLoader } from './Spinner';
 import { ConfirmModal } from './ConfirmModal';
+import { JuntarCorretorModal } from './JuntarCorretorModal';
 import { MarcarGanhoModal } from './MarcarGanhoModal';
 import type { TipoInteracao, TipoInteresse, CanalOrigem, Corretor, Unidade, ModalidadeAtividade, Interacao, ClienteFinal, PropostaAnexo } from '../types';
 
@@ -100,6 +101,7 @@ export function CorretorDetailPanel() {
   const gerarNegocio = useStore((s) => s.gerarNegocio);
   const archiveCorretor = useStore((s) => s.archiveCorretor);
   const unarchiveCorretor = useStore((s) => s.unarchiveCorretor);
+  const juntarCorretor = useStore((s) => s.juntarCorretor);
   const corretores = useStore((s) => s.corretores);
   const users = useStore((s) => s.users);
   const hydrateCorretorDetail = useStore((s) => s.hydrateCorretorDetail);
@@ -130,6 +132,7 @@ export function CorretorDetailPanel() {
   const [savingActivity, setSavingActivity] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [unarchiving, setUnarchiving] = useState(false);
+  const [showJuntar, setShowJuntar] = useState(false);
   const [gerandoNegocioId, setGerandoNegocioId] = useState<string | null>(null);
   const [removingClienteId, setRemovingClienteId] = useState<string | null>(null);
   const [propostaBusyId, setPropostaBusyId] = useState<string | null>(null);
@@ -354,6 +357,17 @@ export function CorretorDetailPanel() {
   const prevStage = STAGES.find((s) => s.id === corretor.etapa - 1);
   const nextStage = STAGES.find((s) => s.id === corretor.etapa + 1);
   const isNegocio = ehCardDeCliente(corretor);
+  /**
+   * Juntar cards é da Diretoria, e só em card de PESSOA.
+   *
+   * O cargo não é zelo exagerado: a juntada leva o histórico inteiro de um card para outro e
+   * arquiva o primeiro. Nada é apagado, mas desfazer exigiria saber quais atividades eram de
+   * qual card — e depois da juntada essa informação só existe no texto de uma nota.
+   *
+   * O card de negócio fica de fora porque ele é uma oportunidade com um cliente, não uma
+   * pessoa: fundir dois misturaria duas vendas diferentes num card só.
+   */
+  const podeJuntarCards = currentUser?.cargo === 'Diretora' && !isNegocio;
   const parentCorretor = corretor.parentCorretorId ? corretores.find((l) => l.id === corretor.parentCorretorId) : null;
   const tempConfig = TEMPERATURA_CONFIG[corretor.temperatura];
 
@@ -971,14 +985,31 @@ export function CorretorDetailPanel() {
                   {unarchiving ? 'Reativando…' : 'Reativar corretor'}
                 </button>
               ) : (
-                <button
-                  onClick={() => setShowArchiveConfirm(true)}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 border transition-colors"
-                  style={{ borderColor: '#e5e7eb' }}
-                >
-                  <Archive size={13} />
-                  Arquivar
-                </button>
+                <>
+                  {/* Só Diretoria, e só em card de PESSOA: juntar move o histórico inteiro de
+                      um card para o outro, e dois negócios fundidos seriam duas vendas
+                      diferentes num card só. Fica escondido do resto da equipe em vez de
+                      desabilitado — oferecer um botão que sempre dá 403 é pior que não ter. */}
+                  {podeJuntarCards && (
+                    <button
+                      onClick={() => setShowJuntar(true)}
+                      title="Procura cards que são a mesma pessoa e traz o histórico deles para cá"
+                      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 border transition-colors"
+                      style={{ borderColor: '#e5e7eb' }}
+                    >
+                      <Merge size={13} />
+                      Juntar
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setShowArchiveConfirm(true)}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 border transition-colors"
+                    style={{ borderColor: '#e5e7eb' }}
+                  >
+                    <Archive size={13} />
+                    Arquivar
+                  </button>
+                </>
               )}
             </div>
           </fieldset>
@@ -2764,6 +2795,19 @@ export function CorretorDetailPanel() {
           deixava a impressão de que o corretor sumia: quem arquivava não sabia onde
           procurá-lo depois, e o Pipeline — onde todo mundo procura — é justamente o único
           lugar em que o arquivado nunca aparece. */}
+      {/* Fecha o painel junto: o card que ficou mudou (ganhou histórico, pode ter mudado de
+          data de entrada) e o duplicado sumiu da lista. Reabrir mostra o estado novo. */}
+      {showJuntar && (
+        <JuntarCorretorModal
+          corretor={corretor}
+          onClose={() => setShowJuntar(false)}
+          onJuntado={async (duplicadoId) => {
+            await juntarCorretor(corretor.id, duplicadoId);
+            showToast('Cards juntados. O duplicado foi arquivado.', 'success');
+          }}
+        />
+      )}
+
       {showArchiveConfirm && (
         <ConfirmModal
           title="Arquivar corretor?"

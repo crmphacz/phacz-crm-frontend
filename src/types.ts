@@ -199,6 +199,30 @@ export interface Proposta {
   anexos?: PropostaAnexo[];
 }
 
+/**
+ * Um card que é provavelmente a mesma pessoa de outro — candidato a ser juntado.
+ *
+ * Traz o peso de cada um (atividades, propostas, clientes) porque é isso que decide qual card
+ * fica: juntar é irreversível na prática, e escolher pelo nome mais bonito é como se perde o
+ * histórico maior.
+ */
+export interface CorretorDuplicado {
+  id: string;
+  nome: string;
+  imobiliaria: string | null;
+  etapa: number;
+  telefone: string;
+  email: string | null;
+  cpf: string | null;
+  dataEntrada: string;
+  temAdesaoSommar: boolean;
+  /** Qual campo casou: 'CPF' ou 'telefone'. O CPF praticamente não erra; o telefone erra. */
+  chave: string;
+  atividades: number;
+  propostas: number;
+  clientes: number;
+}
+
 export interface Corretor {
   id: string;
 
