@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UserPlus, Pencil, Ban, RotateCcw, X, ShieldCheck, KeyRound } from 'lucide-react';
+import { UserPlus, Pencil, Ban, RotateCcw, X, ShieldCheck, KeyRound, AlertTriangle } from 'lucide-react';
 import { useStore } from '../store';
 import { getInitials } from '../utils';
 import { ApiError } from '../api/client';
@@ -226,7 +226,7 @@ function UserFormModal({ user, onClose, onCreate, onUpdate, onCreated }: {
   user: AppUser | null;
   onClose: () => void;
   onCreate: (data: { nome: string; email: string; cargo: UserCargo; cor?: string; whatsappPhoneNumberId?: string; whatsappNumeroExibicao?: string }) => Promise<AppUser>;
-  onUpdate: (id: string, data: Partial<{ nome: string; cargo: UserCargo; cor: string; ativo: boolean; whatsappPhoneNumberId: string; whatsappNumeroExibicao: string }>) => Promise<AppUser>;
+  onUpdate: (id: string, data: Partial<{ nome: string; cargo: UserCargo; cor: string; ativo: boolean; whatsappPhoneNumberId: string; whatsappNumeroExibicao: string; confirmarTroca: boolean }>) => Promise<AppUser>;
   onCreated: (email: string) => void;
 }) {
   const isEditing = Boolean(user);
@@ -236,23 +236,31 @@ function UserFormModal({ user, onClose, onCreate, onUpdate, onCreated }: {
   const [cor, setCor] = useState(user?.cor ?? CARGO_COLORS.SDR);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  /**
+   * Texto do 409 que o backend devolve quando se renomeia uma conta que já trabalhou.
+   * Fica num aviso próprio, e não no `error` vermelho, porque não é erro de preenchimento:
+   * é uma decisão que só a Diretora pode tomar — ver PATCH /api/users/:id no backend.
+   */
+  const [avisoTroca, setAvisoTroca] = useState('');
 
-  async function handleSubmit() {
+  async function handleSubmit(confirmarTroca = false) {
     setError('');
+    if (!confirmarTroca) setAvisoTroca('');
     if (!nome.trim()) return setError('Informe o nome completo.');
     if (!isEditing && !email.trim()) return setError('Informe o e-mail.');
 
     setSubmitting(true);
     try {
       if (isEditing && user) {
-        await onUpdate(user.id, { nome: nome.trim(), cargo, cor });
+        await onUpdate(user.id, { nome: nome.trim(), cargo, cor, ...(confirmarTroca ? { confirmarTroca: true } : {}) });
       } else {
         await onCreate({ nome: nome.trim(), email: email.trim(), cargo, cor });
         onCreated(email.trim());
       }
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível salvar o usuário.');
+      if (err instanceof ApiError && err.status === 409) setAvisoTroca(err.message);
+      else setError(err instanceof ApiError ? err.message : 'Não foi possível salvar o usuário.');
     } finally {
       setSubmitting(false);
     }
@@ -336,6 +344,25 @@ function UserFormModal({ user, onClose, onCreate, onUpdate, onCreated }: {
           </div>
 
           {error && <p className="text-xs text-red-500">{error}</p>}
+
+          {avisoTroca && (
+            <div className="rounded-xl border p-3.5" style={{ borderColor: '#fcd34d', backgroundColor: '#fffbeb' }}>
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" style={{ color: '#b45309' }} />
+                <div className="space-y-2.5">
+                  <p className="text-xs leading-relaxed" style={{ color: '#92400e' }}>{avisoTroca}</p>
+                  <button
+                    onClick={() => handleSubmit(true)}
+                    disabled={submitting}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-lg text-white transition-colors hover:opacity-90 disabled:opacity-60"
+                    style={{ backgroundColor: '#b45309' }}
+                  >
+                    É a mesma pessoa, só corrigir o nome
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-3 px-4 sm:px-6 py-4 border-t bg-gray-50 rounded-b-2xl flex-shrink-0" style={{ borderColor: '#e5e7eb' }}>
@@ -343,7 +370,7 @@ function UserFormModal({ user, onClose, onCreate, onUpdate, onCreated }: {
             Cancelar
           </button>
           <button
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={submitting}
             className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-60"
             style={{ backgroundColor: '#d55006' }}
