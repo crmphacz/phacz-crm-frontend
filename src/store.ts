@@ -281,6 +281,11 @@ interface StoreState {
   archiveCorretor: (id: string, motivo: string) => Promise<void>;
   /** Desfaz o arquivamento — o card volta a ATIVO, na mesma etapa, e reaparece no Pipeline. */
   unarchiveCorretor: (id: string) => Promise<void>;
+  /**
+   * Junta um card duplicado neste. O histórico do duplicado vem para cá e ele é arquivado —
+   * por isso ele sai do Pipeline na mesma hora, sem esperar o próximo carregamento.
+   */
+  juntarCorretor: (id: string, duplicadoId: string) => Promise<void>;
   markAsWon: (id: string, valor: number) => Promise<void>;
   markAsLost: (id: string, motivo: string) => Promise<void>;
   deleteCorretor: (id: string) => Promise<void>;
@@ -796,6 +801,18 @@ export const useStore = create<StoreState>()((set, get) => ({
   unarchiveCorretor: async (id) => {
     const updated = await corretoresApi.unarchive(id);
     set((state) => ({ corretores: state.corretores.map((l) => (l.id === id ? comCamposDaListagem(updated, l) : l)) }));
+  },
+
+  juntarCorretor: async (id, duplicadoId) => {
+    const updated = await corretoresApi.juntar(id, duplicadoId);
+    set((state) => ({
+      corretores: state.corretores
+        // O duplicado foi arquivado no servidor. Tirá-lo da lista aqui, e não esperar o
+        // recarregamento, evita a cena de os dois cards conviverem na tela logo depois de a
+        // pessoa ter acabado de juntá-los.
+        .filter((l) => l.id !== duplicadoId)
+        .map((l) => (l.id === id ? comCamposDaListagem(updated, l) : l)),
+    }));
   },
 
   markAsWon: async (id, valor) => {
