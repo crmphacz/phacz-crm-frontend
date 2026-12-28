@@ -356,7 +356,7 @@ interface StoreState {
 
   // Usuários da plataforma (Diretora)
   createUser: (data: { nome: string; email: string; cargo: UserCargo; cor?: string; whatsappPhoneNumberId?: string; whatsappNumeroExibicao?: string }) => Promise<AppUser>;
-  updateUser: (id: string, data: Partial<{ nome: string; cargo: UserCargo; cor: string; ativo: boolean; whatsappPhoneNumberId: string; whatsappNumeroExibicao: string }>) => Promise<AppUser>;
+  updateUser: (id: string, data: Partial<{ nome: string; cargo: UserCargo; cor: string; ativo: boolean; whatsappPhoneNumberId: string; whatsappNumeroExibicao: string; confirmarTroca: boolean }>) => Promise<AppUser>;
   deactivateUser: (id: string) => Promise<void>;
   sendUserPasswordReset: (id: string) => Promise<string>;
 

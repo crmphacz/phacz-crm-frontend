@@ -70,7 +70,9 @@ export const usersApi = {
   // Sem campo de senha: o backend gera uma senha provisória e manda por e-mail (ver POST /api/users).
   create: (data: { nome: string; email: string; cargo: UserCargo; cor?: string; whatsappPhoneNumberId?: string; whatsappNumeroExibicao?: string }) =>
     apiFetch<ApiUser>('/api/users', { method: 'POST', body: { ...data, cargo: mapCargoToApi(data.cargo) } }).then(mapUserFromApi),
-  update: (id: string, data: Partial<{ nome: string; cargo: UserCargo; cor: string; ativo: boolean; whatsappPhoneNumberId: string; whatsappNumeroExibicao: string }>) => {
+  // `confirmarTroca` libera a renomeação de uma conta que já tem histórico: o backend recusa
+  // com 409 sem ele, porque renomear transfere atividades e metas para o novo nome.
+  update: (id: string, data: Partial<{ nome: string; cargo: UserCargo; cor: string; ativo: boolean; whatsappPhoneNumberId: string; whatsappNumeroExibicao: string; confirmarTroca: boolean }>) => {
     const payload: Record<string, unknown> = { ...data };
     if (data.cargo) payload.cargo = mapCargoToApi(data.cargo);
     return apiFetch<ApiUser>(`/api/users/${id}`, { method: 'PATCH', body: payload }).then(mapUserFromApi);
