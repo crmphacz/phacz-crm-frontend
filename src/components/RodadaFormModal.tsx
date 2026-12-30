@@ -157,6 +157,9 @@ interface FormState {
   dataSolicitacao: string;
   dataInicio: string;
   dataFim: string;
+  /** "HH:MM", opcionais. Vazio = ninguém informou o horário. */
+  horaInicio: string;
+  horaFim: string;
   cidade: string;
   uf: string;
   tipoAcao: TipoAcaoRodada;
@@ -246,7 +249,7 @@ interface FormState {
 function buildInitialState(rodada?: Rodada | null, dataInicial?: string | null): FormState {
   if (!rodada) {
     return {
-      dataSolicitacao: '', dataInicio: dataInicial ?? '', dataFim: dataInicial ?? '', cidade: '', uf: '',
+      dataSolicitacao: '', dataInicio: dataInicial ?? '', dataFim: dataInicial ?? '', horaInicio: '', horaFim: '', cidade: '', uf: '',
       tipoAcao: 'rodada', tipoAcaoOutro: '', temperaturaRodada: '', vinculos: [], semVinculo: false, vinculoTipo: 'imobiliaria', responsavelImobiliaria: '',
       gerenteVendasInternas: '', solicitanteRelacionamento: '',
       parceiroEndereco: '', parceiroPerfil: '', parceiroHistorico: '', parceiroParticipouAcaoAnterior: null,
@@ -273,6 +276,9 @@ function buildInitialState(rodada?: Rodada | null, dataInicial?: string | null):
     dataSolicitacao: rodada.dataSolicitacao ?? '',
     dataInicio: rodada.dataInicio,
     dataFim: rodada.dataFim,
+    // `?? ''` e não só o valor: rodada criada antes deste campo não traz a chave.
+    horaInicio: rodada.horaInicio ?? '',
+    horaFim: rodada.horaFim ?? '',
     cidade: rodada.cidade,
     uf: rodada.uf,
     tipoAcao: rodada.tipoAcao,
@@ -363,6 +369,8 @@ function toPayload(form: FormState): CreateRodadaPayload {
     dataSolicitacao: form.dataSolicitacao || undefined,
     dataInicio: form.dataInicio,
     dataFim: form.dataFim,
+    horaInicio: form.horaInicio,
+    horaFim: form.horaFim,
     cidade: form.cidade.trim(),
     uf: form.uf.trim().toUpperCase(),
     tipoAcao: form.tipoAcao,
@@ -626,7 +634,16 @@ export function RodadaFormModal({ rodada, dataInicial, onClose, onSaved }: Rodad
 
     if (!form.dataInicio) falta('dataInicio', 'Data de início', 'Informe a data de início prevista');
     if (!form.dataFim) falta('dataFim', 'Data de fim', 'Informe a data de fim prevista');
-    else if (form.dataInicio && form.dataFim < form.dataInicio) {
+    // Espelha o refine do rodadaSchema no backend: a comparação só vale quando a ação começa
+    // e termina no MESMO dia. De 01/09 14:00 a 03/09 12:00 a hora de fim é menor, e está certa.
+    if (
+      form.horaInicio && form.horaFim &&
+      form.dataInicio && form.dataFim === form.dataInicio &&
+      form.horaFim <= form.horaInicio
+    ) {
+      falta('horaFim', 'Hora de fim', 'Num mesmo dia, a hora de fim tem que ser depois da hora de início');
+    }
+    if (form.dataInicio && form.dataFim && form.dataFim < form.dataInicio) {
       falta('dataFim', 'Data de fim', 'A data fim não pode ser anterior à data início');
     }
     if (!form.cidade.trim()) falta('cidade', 'Cidade', 'Informe a cidade');
@@ -846,6 +863,26 @@ export function RodadaFormModal({ rodada, dataInicial, onClose, onSaved }: Rodad
                   onChange={(ev) => { set('dataFim', ev.target.value); clearError('dataFim'); }}
                 />
                 {errors.dataFim && <p className="text-xs text-red-500 mt-1">{errors.dataFim}</p>}
+              </div>
+              {/* Horário é OPCIONAL: muita ação é marcada só com a data e o horário vem depois. */}
+              <div>
+                <FormLabel>Hora prevista — início</FormLabel>
+                <input
+                  type="time"
+                  className="form-input"
+                  value={form.horaInicio}
+                  onChange={(ev) => { set('horaInicio', ev.target.value); clearError('horaFim'); }}
+                />
+              </div>
+              <div ref={fieldRef('horaFim')}>
+                <FormLabel>Hora prevista — fim</FormLabel>
+                <input
+                  type="time"
+                  className={`form-input ${errors.horaFim ? 'border-red-400' : ''}`}
+                  value={form.horaFim}
+                  onChange={(ev) => { set('horaFim', ev.target.value); clearError('horaFim'); }}
+                />
+                {errors.horaFim && <p className="text-xs text-red-500 mt-1">{errors.horaFim}</p>}
               </div>
               <div ref={fieldRef('cidade')}>
                 <FormLabel required>Cidade</FormLabel>
