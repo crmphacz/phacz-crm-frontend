@@ -562,6 +562,12 @@ export interface Rodada {
   dataSolicitacao?: string;
   dataInicio: string;
   dataFim: string;
+  /**
+   * Horário previsto, "HH:MM". Opcionais: vazio quer dizer que ninguém informou ainda.
+   * Não confundir com `eventoHorario`, que é texto livre sobre a programação do evento.
+   */
+  horaInicio: string;
+  horaFim: string;
   cidade: string;
   uf: string;
   tipoAcao: TipoAcaoRodada;
@@ -699,6 +705,9 @@ export interface RodadaResumo {
   id: string;
   dataInicio: string;
   dataFim: string;
+  /** "HH:MM", opcionais — vazio quando ninguém informou. */
+  horaInicio: string;
+  horaFim: string;
   cidade: string;
   uf: string;
   imobiliaria: string;

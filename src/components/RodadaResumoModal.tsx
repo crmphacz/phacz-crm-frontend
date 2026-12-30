@@ -48,6 +48,14 @@ export function RodadaResumoModal({ rodada, onClose }: { rodada: RodadaResumo; o
           <InfoRow icon={<CalendarDays size={14} />} label="Dia">
             {formatDateKeyBR(rodada.dataInicio)}
             {rodada.dataInicio !== rodada.dataFim && <> a {formatDateKeyBR(rodada.dataFim)}</>}
+            {/* Horário é opcional: a linha só aparece quando alguém informou. */}
+            {rodada.horaInicio && (
+              <span className="text-gray-500">
+                {' · '}
+                {rodada.horaInicio}
+                {rodada.horaFim && ` às ${rodada.horaFim}`}
+              </span>
+            )}
           </InfoRow>
           <InfoRow icon={<UserRound size={14} />} label="Corretor parceiro">
             {rodada.responsavelImobiliaria || 'Não informado'}

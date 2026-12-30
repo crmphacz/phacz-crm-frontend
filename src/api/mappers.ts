@@ -694,6 +694,8 @@ export interface ApiRodada {
   dataSolicitacao: string | null;
   dataInicio: string;
   dataFim: string;
+  horaInicio: string;
+  horaFim: string;
   cidade: string;
   uf: string;
   tipoAcao: string;
@@ -791,6 +793,8 @@ export interface ApiRodadaResumo {
   id: string;
   dataInicio: string;
   dataFim: string;
+  horaInicio: string;
+  horaFim: string;
   cidade: string;
   uf: string;
   imobiliaria: string;
@@ -807,6 +811,9 @@ export function mapRodadaResumoFromApi(r: ApiRodadaResumo): RodadaResumo {
     id: r.id,
     dataInicio: r.dataInicio.slice(0, 10),
     dataFim: r.dataFim.slice(0, 10),
+    // `?? ''` porque uma resposta mais antiga, de antes do campo existir, não traz a chave.
+    horaInicio: r.horaInicio ?? '',
+    horaFim: r.horaFim ?? '',
     cidade: r.cidade,
     uf: r.uf,
     imobiliaria: r.imobiliaria,
@@ -836,6 +843,8 @@ export function mapRodadaFromApi(r: ApiRodada): Rodada {
     dataSolicitacao: apiDateToKey(r.dataSolicitacao),
     dataInicio: r.dataInicio.slice(0, 10),
     dataFim: r.dataFim.slice(0, 10),
+    horaInicio: r.horaInicio ?? '',
+    horaFim: r.horaFim ?? '',
     cidade: r.cidade,
     uf: r.uf,
     tipoAcao: tipoAcaoMap.toApp(r.tipoAcao),
